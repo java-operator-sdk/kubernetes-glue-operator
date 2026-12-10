@@ -1,6 +1,5 @@
 package io.javaoperatorsdk.operator.glue;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.stream.IntStream;
 
@@ -50,7 +49,7 @@ class GlueOperatorTest extends TestBase {
 
     delete(cr);
 
-    await().timeout(Duration.ofSeconds(10)).untilAsserted(() -> {
+    await().timeout(GC_TIMEOUT).untilAsserted(() -> {
       var cm1 = get(ConfigMap.class, "test1");
       var actualCR = get(TestCustomResource.class, cr.getMetadata().getName());
       assertThat(cm1).isNull();
