@@ -58,3 +58,18 @@ jobs:
           eval $(minikube -p minikube docker-env)
           ./mvnw clean install -DskipTests -Dquarkus.container-image.build=true
           ./mvnw test -Pe2e-tests
+      - name: Dump cluster state on failure
+        if: failure()
+        run: |
+          echo "::group::Glues and WebPages"
+          kubectl get glues,glueoperators,webpages -A -o yaml || true
+          echo "::endgroup::"
+          echo "::group::Operator logs"
+          kubectl logs -n default -l app.kubernetes.io/name=kubernetes-glue-operator --tail=-1 || true
+          echo "::endgroup::"
+          echo "::group::Garbage collector logs"
+          kubectl logs -n kube-system -l component=kube-controller-manager --tail=-1 | grep -iE "garbage|graph_builder|ownerRef|owner" | tail -300 || true
+          echo "::endgroup::"
+          echo "::group::Events"
+          kubectl get events -A --sort-by=.lastTimestamp | tail -150 || true
+          echo "::endgroup::"

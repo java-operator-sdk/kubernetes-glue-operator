@@ -17,11 +17,11 @@
     <surefire-plugin.version>3.5.6</surefire-plugin.version>
     <sonar.organization>java-operator-sdk</sonar.organization>
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-    <fabric8-client.version>7.8.0</fabric8-client.version>
-    <quarkus.version>3.35.3</quarkus.version>
+    <fabric8-client.version>8.0.0</fabric8-client.version>
+    <quarkus.version>4.0.1</quarkus.version>
     <graalvm.version>24.1.2</graalvm.version>
     <mokito.version>5.11.0</mokito.version>
-    <qosdk.version>7.7.5</qosdk.version>
+    <qosdk.version>8.0.0</qosdk.version>
     <assertj.version>3.27.7</assertj.version>
     <spotless.version>3.8.0</spotless.version>
   </properties>
@@ -56,12 +56,12 @@
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-junit5</artifactId>
+      <artifactId>quarkus-junit</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-junit5-mockito</artifactId>
+      <artifactId>quarkus-junit-mockito</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -110,12 +110,6 @@
       <artifactId>bcpkix-jdk18on</artifactId>
       <optional>true</optional>
     </dependency>
-    <dependency>
-      <groupId>io.fabric8</groupId>
-      <artifactId>crd-generator-apt</artifactId>
-      <version>${fabric8-client.version}</version>
-      <scope>test</scope>
-    </dependency>
   </dependencies>
 
   <build>
@@ -132,6 +126,27 @@
               <goal>generate-code</goal>
               <goal>generate-code-tests</goal>
             </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Generates CRDs for the test custom resources into target/test-classes/META-INF/fabric8 -->
+      <plugin>
+        <groupId>io.fabric8</groupId>
+        <artifactId>crd-generator-maven-plugin</artifactId>
+        <version>${fabric8-client.version}</version>
+        <executions>
+          <execution>
+            <id>generate-test-crds</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <phase>process-test-classes</phase>
+            <configuration>
+              <classesToScan>${project.build.testOutputDirectory}</classesToScan>
+              <classpath>WITH_ALL_DEPENDENCIES_AND_TESTS</classpath>
+              <outputDirectory>${project.build.testOutputDirectory}/META-INF/fabric8</outputDirectory>
+            </configuration>
           </execution>
         </executions>
       </plugin>

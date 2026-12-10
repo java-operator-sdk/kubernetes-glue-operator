@@ -59,8 +59,11 @@ public class WebPageE2E {
       assertThat(ingress).isNotNull();
     });
 
-    var wp = client.resources(WebPage.class).withName("webpage1").get();
-    assertThat(wp.getStatus().getObservedGeneration()).isNotNull();
+    await().untilAsserted(() -> {
+      var wp = client.resources(WebPage.class).withName("webpage1").get();
+      assertThat(wp.getStatus()).isNotNull();
+      assertThat(wp.getStatus().getObservedGeneration()).isNotNull();
+    });
 
     client.resource(createdWebPage).delete();
 
