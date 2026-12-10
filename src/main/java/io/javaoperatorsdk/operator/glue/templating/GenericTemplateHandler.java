@@ -14,9 +14,8 @@ import io.quarkus.qute.Engine;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.ValueResolver;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import jakarta.inject.Singleton;
+import tools.jackson.databind.ObjectMapper;
 
 @Singleton
 public class GenericTemplateHandler {
