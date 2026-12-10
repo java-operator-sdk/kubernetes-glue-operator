@@ -29,7 +29,7 @@ public class GlueResourceLabelSelectorTest extends TestBase {
     });
 
     delete(glue);
-    await().timeout(GC_TIMEOUT).untilAsserted(() -> {
+    await().untilAsserted(() -> {
       var cm = get(ConfigMap.class, "configmap");
       assertThat(cm).isNull();
     });
