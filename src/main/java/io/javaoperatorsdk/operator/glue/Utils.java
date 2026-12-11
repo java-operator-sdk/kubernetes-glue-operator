@@ -74,15 +74,24 @@ public class Utils {
             .eventSourceRetriever()
             .getEventSourceFor(GenericKubernetesResource.class, gvk.toString());
 
-    var namespace = relatedResourceSpec.isClusterScoped() ? null
-        : relatedResourceSpec.getNamespace() == null ? glue.getMetadata().getNamespace()
-            : relatedResourceSpec.getNamespace();
+    var namespace = relatedResourceNamespace(glue, relatedResourceSpec);
 
     var res = new HashMap<String, GenericKubernetesResource>();
 
     relatedResourceSpec.getResourceNames()
         .forEach(r -> res.put(r, es.get(new ResourceID(r, namespace)).orElse(null)));
     return res;
+  }
+
+  /**
+   * Namespace of a related resource: {@code null} if cluster scoped, otherwise the namespace from
+   * the spec, defaulting to the namespace of the Glue.
+   */
+  public static String relatedResourceNamespace(Glue glue, RelatedResourceSpec spec) {
+    if (spec.isClusterScoped()) {
+      return null;
+    }
+    return spec.getNamespace() == null ? glue.getMetadata().getNamespace() : spec.getNamespace();
   }
 
   /**

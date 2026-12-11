@@ -72,9 +72,7 @@ public class InformerRegister {
     registerInformer(context, gvk, glue);
 
     var mapper = relatedResourceMappers.get(gvk);
-    var relatedResourceNamespace =
-        relatedResourceSpec.getNamespace() == null ? glue.getMetadata().getNamespace()
-            : relatedResourceSpec.getNamespace();
+    var relatedResourceNamespace = Utils.relatedResourceNamespace(glue, relatedResourceSpec);
     mapper.addResourceIDMapping(
         relatedResourceSpec.getResourceNames().stream()
             .map(n -> new ResourceID(n, relatedResourceNamespace))
