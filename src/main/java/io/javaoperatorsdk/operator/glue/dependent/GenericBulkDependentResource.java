@@ -7,6 +7,7 @@ import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import io.javaoperatorsdk.operator.api.reconciler.Context;
+import io.javaoperatorsdk.operator.glue.Utils;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Matcher;
 import io.javaoperatorsdk.operator.glue.templating.GenericTemplateHandler;
@@ -46,7 +47,8 @@ public class GenericBulkDependentResource extends
       Context<Glue> context) {
     return context.getSecondaryResources(GenericKubernetesResource.class).stream()
         .filter(
-            r -> name.equals(r.getMetadata().getAnnotations().get(DEPENDENT_NAME_ANNOTATION_KEY)))
+            r -> name.equals(r.getMetadata().getAnnotations().get(DEPENDENT_NAME_ANNOTATION_KEY))
+                && Utils.isChildResourceOf(r, glue))
         .collect(Collectors.toMap(r -> r.getMetadata().getName(), r -> r));
   }
 
