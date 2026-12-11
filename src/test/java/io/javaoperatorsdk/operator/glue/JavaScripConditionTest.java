@@ -68,11 +68,12 @@ class JavaScripConditionTest {
   void injectsSecondaryResourcesResource() {
     var cm = configMap();
     cm.getMetadata().getAnnotations().put(GlueReconciler.DEPENDENT_NAME_ANNOTATION_KEY, DR_NAME);
+    cm.getMetadata().setNamespace(ChildResourceTestData.NAMESPACE);
+    ChildResourceTestData.ownedBy(cm, "glue1");
     when(mockContext.getSecondaryResources(any())).thenReturn(Set.of(cm));
     when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(cm));
 
-    Glue glue = new Glue();
-    glue.setSpec(new GlueSpec());
+    Glue glue = ChildResourceTestData.glue("glue1");
     glue.getSpec().setChildResources(new ArrayList<>());
     var drSpec = new DependentResourceSpec();
     drSpec.setName(DR_NAME);

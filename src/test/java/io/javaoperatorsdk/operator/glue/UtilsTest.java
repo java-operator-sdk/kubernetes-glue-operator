@@ -1,9 +1,20 @@
 package io.javaoperatorsdk.operator.glue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 
+import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
+import io.fabric8.kubernetes.api.model.OwnerReferenceBuilder;
+import io.javaoperatorsdk.operator.api.reconciler.Context;
+import io.javaoperatorsdk.operator.processing.event.source.informer.Mappers;
+
+import static io.javaoperatorsdk.operator.glue.ChildResourceTestData.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class UtilsTest {
 
@@ -34,6 +45,61 @@ class UtilsTest {
         """);
 
     assertThat(apiVersion).isEqualTo("v1");
+  }
+
+  @Test
+  void childResourceByOwnerReference() {
+    var glue = glue("glue-a");
+
+    assertThat(Utils.isChildResourceOf(ownedBy(configMap("cm", "cm"), "glue-a"), glue)).isTrue();
+    assertThat(Utils.isChildResourceOf(ownedBy(configMap("cm", "cm"), "glue-b"), glue)).isFalse();
+
+    var inOtherNamespace = ownedBy(configMap("cm", "cm"), "glue-a");
+    inOtherNamespace.getMetadata().setNamespace("other");
+    assertThat(Utils.isChildResourceOf(inOtherNamespace, glue)).isFalse();
+
+    var ownedByOtherKind = configMap("cm", "cm");
+    ownedByOtherKind.getMetadata().setOwnerReferences(List.of(new OwnerReferenceBuilder()
+        .withApiVersion("v1").withKind("ConfigMap").withName("glue-a").withUid("x").build()));
+    assertThat(Utils.isChildResourceOf(ownedByOtherKind, glue)).isFalse();
+  }
+
+  @Test
+  void childResourceByPrimaryAnnotations() {
+    var glue = glue("glue-a");
+
+    assertThat(Utils.isChildResourceOf(
+        annotatedWithPrimary(configMap("cm", "cm"), "glue-a", NAMESPACE), glue)).isTrue();
+    assertThat(Utils.isChildResourceOf(
+        annotatedWithPrimary(configMap("cm", "cm"), "glue-b", NAMESPACE), glue)).isFalse();
+    assertThat(Utils.isChildResourceOf(
+        annotatedWithPrimary(configMap("cm", "cm"), "glue-a", "other"), glue)).isFalse();
+
+    var otherPrimaryType = annotatedWithPrimary(configMap("cm", "cm"), "glue-a", NAMESPACE);
+    otherPrimaryType.getMetadata().getAnnotations()
+        .put(Mappers.DEFAULT_ANNOTATION_FOR_PRIMARY_TYPE, "example.com/v1/Other");
+    assertThat(Utils.isChildResourceOf(otherPrimaryType, glue)).isFalse();
+
+    assertThat(Utils.isChildResourceOf(configMap("cm", "cm"), glue)).isFalse();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void actualResourcesIgnoreSameNamedChildOfAnotherGlue() {
+    var glueB = glue("glue-b", "configMap1");
+    // Glue A has a child with the same dependent name, and Glue B lists it as related resource
+    var childOfA = ownedBy(configMap("cm-a", "configMap1"), "glue-a");
+    var childOfB = ownedBy(configMap("cm-b", "configMap1"), "glue-b");
+    var context = mock(Context.class);
+
+    when(context.getSecondaryResources(GenericKubernetesResource.class))
+        .thenReturn(Set.of(childOfA));
+    assertThat(Utils.getActualResourcesByNameInWorkflow(context, glueB)).isEmpty();
+
+    when(context.getSecondaryResources(GenericKubernetesResource.class))
+        .thenReturn(Set.of(childOfA, childOfB));
+    assertThat(Utils.getActualResourcesByNameInWorkflow(context, glueB))
+        .containsExactly(Map.entry("configMap1", childOfB));
   }
 
 }
