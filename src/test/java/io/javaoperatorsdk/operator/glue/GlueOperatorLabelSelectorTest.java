@@ -61,9 +61,9 @@ public class GlueOperatorLabelSelectorTest extends TestBase {
   @Override
   protected Map<String, String> configOverrides() {
     return Map.of(
-        "glue.operator.controllers.glue.selector",
+        "josdk.controller.glue.label-selector",
         GLUE_LABEL_KEY + "=" + LABEL_VALUE,
-        "glue.operator.controllers.glue-operator.selector",
+        "josdk.controller.glue-operator.label-selector",
         GLUE_OPERATOR_LABEL_KEY + "=" + LABEL_VALUE);
   }
 

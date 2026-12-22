@@ -12,8 +12,6 @@ import com.sun.net.httpserver.HttpServer;
 /** Exposes the health of the operator over HTTP for the Kubernetes probes. */
 public class HealthServer implements AutoCloseable {
 
-  public static final int DEFAULT_PORT = 8080;
-
   // '/q/health' is the path used by the Quarkus based versions, kept for existing deployments
   private static final List<String> BASE_PATHS = List.of("/health", "/q/health");
 

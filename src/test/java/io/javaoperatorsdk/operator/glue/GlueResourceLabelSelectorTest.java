@@ -32,6 +32,6 @@ public class GlueResourceLabelSelectorTest extends TestBase {
 
   @Override
   protected Map<String, String> configOverrides() {
-    return Map.of("glue.operator.resource-label-selector.v1#ConfigMap", "test-glue=true");
+    return Map.of("glue.operator.resource-label-selector", "v1#ConfigMap=test-glue=true");
   }
 }

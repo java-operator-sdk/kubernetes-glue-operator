@@ -193,58 +193,56 @@ Cluster and various (single or multiple) namespace-scoped deployments are suppor
 
 To pass configuration values use [environment variables](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/) for the `Deployment`.
 
-To get the name of the environment variable from the name of the property, replace every non-alphanumeric character with `_`
-and convert it to upper case. For example `glue.operator.controllers.glue.selector` can be set using 
-`GLUE_OPERATOR_CONTROLLERS_GLUE_SELECTOR`. For the properties of type map, where the key would be ambiguous in this format,
-use the name of the property as it is for the name of the environment variable.
+To get the name of the environment variable from the name of the property, replace `.` and `-` with `_`
+and convert it to upper case. For example `josdk.controller.glue.label-selector` can be set using 
+`JOSDK_CONTROLLER_GLUE_LABEL_SELECTOR`. Properties can be also set as Java system properties, environment variables have precedence.
 
-| Property                                                       | Description                                                                                                                                           | Default                |
-|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|
-| `glue.operator.namespaces`                                     | Comma-separated list of namespaces to watch, for controllers without their own list. `JOSDK_WATCH_CURRENT` watches only the current namespace.        | all namespaces         |
-| `glue.operator.concurrent-reconciliation-threads`              | Maximum number of concurrent reconciliations                                                                                                          | Java Operator SDK default |
-| `glue.operator.concurrent-workflow-threads`                    | Maximum number of threads processing workflows                                                                                                        | Java Operator SDK default |
-| `glue.operator.termination-timeout`                            | How long to wait for the running reconciliations on shutdown, for example `10s`                                                                       | `0s`                   |
-| `glue.operator.cache-sync-timeout`                             | How long to wait for the caches to sync on startup                                                                                                    | `2m`                   |
-| `glue.operator.health-port`                                    | Port of the health probe endpoints: `/health/live`, `/health/started` and `/health/ready`                                                             | `8080`                 |
-| `glue.operator.glue-operator-managed-glue-label`               | Map, see [below](#sharding-with-label-selectors)                                                                                                      |                        |
-| `glue.operator.resource-label-selector`                        | Map, see [below](#label-selectors-managed-resources)                                                                                                  |                        |
+Generic options are the ones supported by the [configuration loader](https://javaoperatorsdk.io/docs/documentation/operations/configuration/)
+of Java Operator SDK: 
 
-The following properties can be set for both controllers, where `<controller>` is either `glue` or `glue-operator`:
+- `josdk.<property>` for the whole operator, for example `josdk.reconciliation.concurrent-threads`, 
+  `josdk.reconciliation.termination-timeout` or `josdk.informer.cache-sync-timeout`
+- `josdk.controller.<controller>.<property>` for a controller, where `<controller>` is either `glue` or `glue-operator`, for example
+  `josdk.controller.glue.namespaces`, `josdk.controller.glue.label-selector` or `josdk.controller.glue.retry.max-attempts`
 
-| Property                                                            | Description                                                     |
-|---------------------------------------------------------------------|-----------------------------------------------------------------|
-| `glue.operator.controllers.<controller>.namespaces`                 | Comma-separated list of namespaces to watch                     |
-| `glue.operator.controllers.<controller>.selector`                   | Label selector for the custom resources                         |
-| `glue.operator.controllers.<controller>.shard-selector`             | Additional label selector, to split resources between instances |
-| `glue.operator.controllers.<controller>.finalizer`                  | Name of the finalizer                                           |
-| `glue.operator.controllers.<controller>.max-reconciliation-interval`| Maximum time between two reconciliations                        |
-| `glue.operator.controllers.<controller>.retry.max-attempts`         | Maximum number of retries                                       |
-| `glue.operator.controllers.<controller>.retry.interval.initial`     | Initial retry interval in milliseconds                          |
-| `glue.operator.controllers.<controller>.retry.interval.multiplier`  | Multiplier of the retry interval                                |
-| `glue.operator.controllers.<controller>.retry.interval.max`         | Maximum retry interval in milliseconds                          |
+Durations are in ISO-8601 format, like `PT30S`. By default, all the namespaces are watched.
+
+Options specific to this operator:
+
+| Property                                         | Description                                                                               | Default |
+|--------------------------------------------------|-------------------------------------------------------------------------------------------|---------|
+| `glue.operator.glue-operator-managed-glue-label` | Comma-separated list of labels, see [below](#sharding-with-label-selectors)               |         |
+| `glue.operator.resource-label-selector`          | Semicolon-separated list of label selectors, see [below](#label-selectors-managed-resources) |      |
+| `glue.operator.health-port`                      | Port of the health probe endpoints: `/health/live`, `/health/started` and `/health/ready` | `8080`  |
 
 Log levels can be set only with environment variables: `GLUE_OPERATOR_LOG_LEVEL` for the operator itself, and
 `GLUE_OPERATOR_ROOT_LOG_LEVEL` for everything else.
 
 #### Migrating from the Quarkus based versions
 
-Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.operator-sdk.*` equivalents of the properties
-above and `quarkus.http.port` are still supported, but deprecated. If both are set, the `glue.operator.*` one is used. 
-Every other `quarkus.*` property is ignored (for example `quarkus.log.*`, `quarkus.kubernetes-client.*` 
-or `quarkus.operator-sdk.controllers.<controller>.field-selectors`). A warning is logged on startup if any `quarkus.*` property is found.
+Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.*` properties are **not** supported anymore,
+and are ignored without a warning. Make sure to rename especially the ones limiting the scope of the operator:
+
+| Old property                                                | New property                                          |
+|-------------------------------------------------------------|-------------------------------------------------------|
+| `quarkus.operator-sdk.controllers.<controller>.selector`    | `josdk.controller.<controller>.label-selector`        |
+| `quarkus.operator-sdk.controllers.<controller>.namespaces`  | `josdk.controller.<controller>.namespaces`            |
+| `quarkus.operator-sdk.namespaces`                           | set `namespaces` for both controllers                 |
+| `glue.operator.glue-operator-managed-glue-label.<label>`    | `glue.operator.glue-operator-managed-glue-label`      |
+| `glue.operator.resource-label-selector.<resource type>`     | `glue.operator.resource-label-selector`               |
 
 ### Sharding with label selectors
 
 The operator can be deployed to only target certain `Glue` or `GlueOperator` resources based on [label selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/).
-You can use the `selector` property of the controllers to set the label selector for the reconciler.
+You can use the `label-selector` property of the controllers to set the label selector for the reconciler.
 
 The configuration for `Glue` looks like:
 
-`glue.operator.controllers.glue.selector=mylabel=myvalue` 
+`josdk.controller.glue.label-selector=mylabel=myvalue` 
 
 for `GlueOperator`:
 
-`glue.operator.controllers.glue-operator.selector=mylabel=myvalue`
+`josdk.controller.glue-operator.label-selector=mylabel=myvalue`
 
 This will work with any label selector for `GlueOperator` and with simple label selectors for `Glue`,
 thus in `key=value` or just `key` form. 
@@ -256,15 +254,13 @@ to the `Glue` resource when it is created. Since it is not trivial to parse labe
 complex forms of label selectors (other the ones mentioned above), the labels to add to the `Glue` resources
 by a `GlueOperator` needs to be specified explicitly using 
 [`glue.operator.glue-operator-managed-glue-label`](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/main/java/io/java-operator-sdk/operator/glue/ControllerConfig.java#L10-L10) 
-config key (which is a type of map). Therefore, for a label selector that specified two values for a glue:
+config key (which is a comma-separated list of labels). Therefore, for a label selector that specified two values for a glue:
 
-`glue.operator.controllers.glue.selector=mylabel1=value1,mylabel2=value2`
+`josdk.controller.glue.label-selector=mylabel1=value1,mylabel2=value2`
 
-you need to add the following configuration params:
+you need to add the following configuration param:
 
-`glue.operator.glue-operator-managed-glue-label.mylabel1=value1`
-
-`glue.operator.glue-operator-managed-glue-label.mylabel2=value2`
+`glue.operator.glue-operator-managed-glue-label=mylabel1=value1,mylabel2=value2`
 
 This will ensure that the labels are added correctly to the `Glue`. See the related 
 [integration test](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/java-operator-sdk/operator/glue/GlueOperatorComplexLabelSelectorTest.java#L23-L23).
@@ -275,15 +271,15 @@ For efficiency reasons, there is always one informer registered for a single res
 handled by a deployment that contains resources for the same type. For example, if there are multiple `Glues` managing `ConfigMaps` there will always be
 just one informer for a `ConfigMap`.Therefore, label selectors can be configured only per resource type, not per `Glue` or `GlueOperator`.
 
-To configure a label selector for a resource use `glue.operator.resource-label-selector` (Map), which is followed by the identifier of the resource type in the key,
-and the value is the label selector itself. The resource type is in the form: `[group/]version#kind`.
-For example to define a label selector for ConfigMaps set:
+To configure label selectors for resources use `glue.operator.resource-label-selector`. The value is a semicolon-separated list,
+where every item consists of the identifier of the resource type and the label selector itself, separated by `=`.
+The resource type is in the form: `[group/]version#kind`. For example to define a label selector for ConfigMaps set:
 
-`glue.operator.resource-label-selector.v1#ConfigMap=mylabel=samplevalue`
+`glue.operator.resource-label-selector=v1#ConfigMap=mylabel=samplevalue`
 
-or for Deployment:
+or for both ConfigMaps and Deployments:
 
-`glue.operator.resource-label-selector.apps/v1#Deployment=mylabel=samplevalue`
+`glue.operator.resource-label-selector=v1#ConfigMap=mylabel=samplevalue;apps/v1#Deployment=mylabel=samplevalue`
 
 
 ## Qute templating engine extensions

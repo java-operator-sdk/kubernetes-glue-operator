@@ -3,6 +3,7 @@ package io.javaoperatorsdk.operator.glue;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +21,7 @@ import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.dsl.NonDeletingOperation;
 import io.fabric8.kubernetes.client.utils.KubernetesResourceUtil;
 import io.javaoperatorsdk.operator.Operator;
+import io.javaoperatorsdk.operator.config.loader.provider.PropertiesConfigProvider;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
 import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperator;
 
@@ -53,7 +55,9 @@ public abstract class TestBase {
     client = new KubernetesClientBuilder().build();
     TestUtils.applyCrd(client, Glue.class, GlueOperator.class);
     // the operator closes its own client when stopped
-    operator = OperatorFactory.create(ConfigLoader.load(configOverrides()),
+    var properties = new Properties();
+    properties.putAll(configOverrides());
+    operator = OperatorFactory.create(new PropertiesConfigProvider(properties),
         new KubernetesClientBuilder().build());
     operator.start();
   }

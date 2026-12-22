@@ -17,10 +17,9 @@
     <surefire-plugin.version>3.5.6</surefire-plugin.version>
     <sonar.organization>java-operator-sdk</sonar.organization>
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-    <josdk.version>5.7.0</josdk.version>
+    <josdk.version>5.7.1</josdk.version>
     <fabric8-client.version>8.0.0</fabric8-client.version>
     <qute.version>4.0.1</qute.version>
-    <smallrye-config.version>4.2.2</smallrye-config.version>
     <log4j.version>2.26.1</log4j.version>
     <graalvm.version>24.1.2</graalvm.version>
     <bouncycastle.version>1.86</bouncycastle.version>
@@ -70,11 +69,6 @@
       <groupId>io.quarkus.qute</groupId>
       <artifactId>qute-core</artifactId>
       <version>${qute.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>io.smallrye.config</groupId>
-      <artifactId>smallrye-config-core</artifactId>
-      <version>${smallrye-config.version}</version>
     </dependency>
     <dependency>
       <groupId>org.apache.logging.log4j</groupId>

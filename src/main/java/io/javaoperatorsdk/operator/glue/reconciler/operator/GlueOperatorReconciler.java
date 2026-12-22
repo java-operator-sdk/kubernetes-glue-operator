@@ -48,13 +48,14 @@ public class GlueOperatorReconciler
 
   private InformerEventSource<Glue, GlueOperator> glueEventSource;
 
-  public GlueOperatorReconciler(ControllerConfig controllerConfig,
+  /** @param glueLabelSelector label selector of the Glue controller, null if there is none */
+  public GlueOperatorReconciler(ControllerConfig controllerConfig, String glueLabelSelector,
       ValidationAndStatusHandler validationAndStatusHandler,
       GenericTemplateHandler genericTemplateHandler) {
     this.controllerConfig = controllerConfig;
     this.validationAndErrorHandler = validationAndStatusHandler;
     this.genericTemplateHandler = genericTemplateHandler;
-    defaultGlueLabels = initDefaultLabelsToAddToGlue();
+    defaultGlueLabels = initDefaultLabelsToAddToGlue(glueLabelSelector);
   }
 
   @Override
@@ -219,28 +220,26 @@ public class GlueOperatorReconciler
     return KubernetesResourceUtil.sanitizeName(name + "-" + kind);
   }
 
-  private Map<String, String> initDefaultLabelsToAddToGlue() {
+  private Map<String, String> initDefaultLabelsToAddToGlue(String ls) {
     Map<String, String> res = new HashMap<>();
     if (!controllerConfig.glueOperatorManagedGlueLabel().isEmpty()) {
       res.putAll(controllerConfig.glueOperatorManagedGlueLabel());
-    } else {
-      controllerConfig.controllers().glue().selector().ifPresent(ls -> {
-        if (ls.contains(",") || ls.contains("(")) {
-          throw new GlueException(
-              "Glue reconciler label selector contains non-simple label selector: " + ls +
-                  ". Specify Glue label selector in simple form ('key=value' or 'key') " +
-                  "or configure 'glue.operator.glue-operator-managed-glue-label'");
-        }
-        String[] labelSelectorParts = ls.split("=");
-        if (labelSelectorParts.length > 2) {
-          throw new GlueException("Invalid label selector: " + ls);
-        }
-        if (labelSelectorParts.length == 1) {
-          res.put(labelSelectorParts[0], "");
-        } else {
-          res.put(labelSelectorParts[0], labelSelectorParts[1]);
-        }
-      });
+    } else if (ls != null && !ls.isBlank()) {
+      if (ls.contains(",") || ls.contains("(")) {
+        throw new GlueException(
+            "Glue reconciler label selector contains non-simple label selector: " + ls +
+                ". Specify Glue label selector in simple form ('key=value' or 'key') " +
+                "or configure 'glue.operator.glue-operator-managed-glue-label'");
+      }
+      String[] labelSelectorParts = ls.split("=");
+      if (labelSelectorParts.length > 2) {
+        throw new GlueException("Invalid label selector: " + ls);
+      }
+      if (labelSelectorParts.length == 1) {
+        res.put(labelSelectorParts[0], "");
+      } else {
+        res.put(labelSelectorParts[0], labelSelectorParts[1]);
+      }
     }
     return res;
   }
