@@ -4,10 +4,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.informers.SharedIndexInformer;
 import io.javaoperatorsdk.operator.Operator;
 import io.javaoperatorsdk.operator.api.config.ConfigurationServiceOverrider;
 import io.javaoperatorsdk.operator.config.loader.ConfigLoader;
 import io.javaoperatorsdk.operator.config.loader.ConfigProvider;
+import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
+import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperator;
 import io.javaoperatorsdk.operator.glue.reconciler.ValidationAndStatusHandler;
 import io.javaoperatorsdk.operator.glue.reconciler.glue.GlueReconciler;
 import io.javaoperatorsdk.operator.glue.reconciler.glue.InformerProducer;
@@ -23,8 +26,8 @@ public class OperatorFactory {
   private OperatorFactory() {}
 
   /** Creates the operator with all the reconcilers registered, but does not start it. */
-  public static Operator create(ConfigProvider configProvider, KubernetesClient client) {
-    var config = ControllerConfig.from(configProvider);
+  public static Operator create(ControllerConfig config, ConfigProvider configProvider,
+      KubernetesClient client) {
     var configLoader = new ConfigLoader(configProvider);
     var validationAndStatusHandler = new ValidationAndStatusHandler();
     var templateHandler = new GenericTemplateHandler();
@@ -52,14 +55,27 @@ public class OperatorFactory {
         .checkingCRDAndValidateLocalModel(true)
         .withUseSSAToPatchPrimaryResource(false)
         .withSSABasedCreateUpdateMatchForDependentResources(false)
-        // The default handler exits the process. Informers are registered for arbitrary resource
-        // types here, a problem with one of those should not stop the others. It is reported by the
-        // readiness probe.
         .withInformerStoppedHandler((informer, e) -> {
           if (e != null) {
             log.error("Informer stopped: {}", informer, e);
           }
+          if (isFatal(informer, e)) {
+            log.error("The operator cannot work without the informer, exiting");
+            System.exit(1);
+          }
         });
+  }
+
+  /**
+   * Informers are registered for arbitrary resource types, a problem with one of those should not
+   * stop the others, it is only reported by the readiness probe. But without the informers of its
+   * own custom resources the operator would do nothing, so it needs to be restarted. Errors before
+   * the first sync are handled by the startup of the operator.
+   */
+  static boolean isFatal(SharedIndexInformer<?> informer, Throwable e) {
+    var type = informer.getApiTypeClass();
+    return e != null && informer.hasSynced()
+        && (Glue.class.equals(type) || GlueOperator.class.equals(type));
   }
 
 }

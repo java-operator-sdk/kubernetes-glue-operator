@@ -15,21 +15,30 @@ public class Main {
 
   private static final Logger log = LoggerFactory.getLogger(Main.class);
 
-  public static void main(String... args) throws IOException {
+  public static void main(String... args) {
+    try {
+      startOperator();
+    } catch (Exception e) {
+      log.error("Cannot start the operator", e);
+      // threads of the health server or the Kubernetes client would keep the process alive
+      System.exit(1);
+    }
+  }
+
+  private static void startOperator() throws IOException {
+    LegacyConfigCheck.failIfScopeIsLimited(System.getenv());
+    LegacyConfigCheck.failIfScopeIsLimited(System.getProperties());
+
     var configProvider = new AggregatePriorityListConfigProvider(
         List.of(new EnvVarConfigProvider(), PropertiesConfigProvider.systemProperties()));
-    var operator = OperatorFactory.create(configProvider, new KubernetesClientBuilder().build());
+    var config = new ControllerConfig(configProvider);
+    var operator =
+        OperatorFactory.create(config, configProvider, new KubernetesClientBuilder().build());
     operator.installShutdownHook();
 
     // started first, so the probes are available while the caches are syncing
-    new HealthServer(ControllerConfig.from(configProvider).healthPort(), operator).start();
-    try {
-      operator.start();
-    } catch (RuntimeException e) {
-      log.error("Cannot start the operator", e);
-      // the thread of the health server would keep the process alive
-      System.exit(1);
-    }
+    new HealthServer(config.healthPort(), operator).start();
+    operator.start();
   }
 
 }

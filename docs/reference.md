@@ -1,7 +1,7 @@
 # Reference Documentation
 
-The implementation generalizes and extends [`DependentResource`](https://javaoperatorsdk.io/docs/dependent-resources) 
-and [`Workflow`](https://javaoperatorsdk.io/docs/workflows) features 
+The implementation generalizes and extends [`DependentResource`](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/dependent-resources/) 
+and [`Workflow`](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/workflows/) features 
 of [Java Operator SDK](https://github.com/operator-framework/java-operator-sdk) and more.
 Although it is limited only to Kubernetes resources it makes it very easy to use in language-independent 
 (DependentResources in JOSDK are also covering external resources) way. 
@@ -34,7 +34,7 @@ Although it is limited only to Kubernetes resources it makes it very easy to use
    In the future, we might remove such obligation by checking the type 
    of the target value in the related schema.
 
-## [Glue resource](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases/latest/download/glues.glue-v1.yml)
+## [Glue resource](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases/latest/download/glues.io.javaoperatorsdk.operator.glue-v1.yml)
 
 `Glue` is the heart of the operator. Note that `GlueOperator` controller just creates a new `Glue` with a related resource, 
 for each parent custom resource. `Glue` defines `childResources` (sometimes referred to as managed resources) and `related resources`:
@@ -143,7 +143,7 @@ See sample resource cross-referencing [here](https://github.com/java-operator-sd
 
 The metadata of `Glue` can be referenced under `glueMetadata`, see sample [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/TemplateForConcurrency.yaml#L12-L12)
 
-In addition to that in `GlueOperator` the **`parent`** attribute can be used to reference the parent resource on which behalf the resources are created. See sample [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator/Templating.yaml).
+In addition to that in `GlueOperator` the **`parent`** attribute can be used to reference the parent resource on which behalf the resources are created. See sample [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator/SimpleGlueOperator.yaml).
 
 ### Reconciliation notes
 
@@ -154,7 +154,7 @@ for a resource that depends on it.
 
 The `DependentResource` implementation of JOSDK makes all kinds of optimizations on the reconciliation which are utilized (or will be also here). 
 
-## [GlueOperator resource](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases/latest/download/glueoperators.glue-v1.yml)
+## [GlueOperator resource](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases/latest/download/glueoperators.io.javaoperatorsdk.operator.glue-v1.yml)
 
 The specs of `GlueOperator` are almost identical to `Glue`, it just adds some additional attributes: 
  
@@ -209,19 +209,20 @@ Durations are in ISO-8601 format, like `PT30S`. By default, all the namespaces a
 
 Options specific to this operator:
 
-| Property                                         | Description                                                                               | Default |
-|--------------------------------------------------|-------------------------------------------------------------------------------------------|---------|
-| `glue.operator.glue-operator-managed-glue-label` | Comma-separated list of labels, see [below](#sharding-with-label-selectors)               |         |
-| `glue.operator.resource-label-selector`          | Semicolon-separated list of label selectors, see [below](#label-selectors-managed-resources) |      |
-| `glue.operator.health-port`                      | Port of the health probe endpoints: `/health/live`, `/health/started` and `/health/ready` | `8080`  |
+| Property                                         | Description                                                                                  | Default |
+|--------------------------------------------------|----------------------------------------------------------------------------------------------|---------|
+| `glue.operator.glue-operator-managed-glue-label` | Comma-separated list of labels, see [below](#sharding-with-label-selectors)                  |         |
+| `glue.operator.resource-label-selector`          | Semicolon-separated list of label selectors, see [below](#label-selectors-managed-resources) |         |
+| `glue.operator.health-port`                      | Port of the health probe endpoints: `/health/live`, `/health/started` and `/health/ready`    | `8080`  |
 
 Log levels can be set only with environment variables: `GLUE_OPERATOR_LOG_LEVEL` for the operator itself, and
 `GLUE_OPERATOR_ROOT_LOG_LEVEL` for everything else.
 
 #### Migrating from the Quarkus based versions
 
-Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.*` properties are **not** supported anymore,
-and are ignored without a warning. Make sure to rename especially the ones limiting the scope of the operator:
+Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.*` properties are **not** supported anymore.
+The operator refuses to start if it finds an old property that limited its scope (label selectors, namespaces and managed labels),
+since without that it would handle more resources than before. Other `quarkus.*` properties are ignored without a warning. 
 
 | Old property                                                | New property                                          |
 |-------------------------------------------------------------|-------------------------------------------------------|
@@ -230,6 +231,8 @@ and are ignored without a warning. Make sure to rename especially the ones limit
 | `quarkus.operator-sdk.namespaces`                           | set `namespaces` for both controllers                 |
 | `glue.operator.glue-operator-managed-glue-label.<label>`    | `glue.operator.glue-operator-managed-glue-label`      |
 | `glue.operator.resource-label-selector.<resource type>`     | `glue.operator.resource-label-selector`               |
+| `quarkus.http.port`                                         | `glue.operator.health-port`                           |
+| `quarkus.log.level`                                         | `GLUE_OPERATOR_ROOT_LOG_LEVEL` environment variable   |
 
 ### Sharding with label selectors
 
@@ -253,7 +256,7 @@ custom resource tracked, so if there is a label selector defined for `Glue` it n
 to the `Glue` resource when it is created. Since it is not trivial to parse label selectors, in more 
 complex forms of label selectors (other the ones mentioned above), the labels to add to the `Glue` resources
 by a `GlueOperator` needs to be specified explicitly using 
-[`glue.operator.glue-operator-managed-glue-label`](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/main/java/io/java-operator-sdk/operator/glue/ControllerConfig.java#L10-L10) 
+[`glue.operator.glue-operator-managed-glue-label`](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/main/java/io/javaoperatorsdk/operator/glue/ControllerConfig.java) 
 config key (which is a comma-separated list of labels). Therefore, for a label selector that specified two values for a glue:
 
 `josdk.controller.glue.label-selector=mylabel1=value1,mylabel2=value2`
@@ -263,7 +266,7 @@ you need to add the following configuration param:
 `glue.operator.glue-operator-managed-glue-label=mylabel1=value1,mylabel2=value2`
 
 This will ensure that the labels are added correctly to the `Glue`. See the related 
-[integration test](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/java-operator-sdk/operator/glue/GlueOperatorComplexLabelSelectorTest.java#L23-L23).
+[integration test](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/javaoperatorsdk/operator/glue/GlueOperatorComplexLabelSelectorTest.java).
 
 ### Label selectors managed resources
 
@@ -323,5 +326,5 @@ be continuously improved in the follow-up releases.
 
 ## Related documents
 
-- [Dependent Resources documentation in Java Operator SDK](https://javaoperatorsdk.io/docs/dependent-resources)
-- [Workflows documentation in Java Operator SDK](https://javaoperatorsdk.io/docs/workflows)
+- [Dependent Resources documentation in Java Operator SDK](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/dependent-resources/)
+- [Workflows documentation in Java Operator SDK](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/workflows/)

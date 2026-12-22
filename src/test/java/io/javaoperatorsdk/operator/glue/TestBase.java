@@ -57,7 +57,8 @@ public abstract class TestBase {
     // the operator closes its own client when stopped
     var properties = new Properties();
     properties.putAll(configOverrides());
-    operator = OperatorFactory.create(new PropertiesConfigProvider(properties),
+    var configProvider = new PropertiesConfigProvider(properties);
+    operator = OperatorFactory.create(new ControllerConfig(configProvider), configProvider,
         new KubernetesClientBuilder().build());
     operator.start();
   }

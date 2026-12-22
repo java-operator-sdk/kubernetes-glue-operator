@@ -48,7 +48,7 @@ class ControllerConfigTest {
   private static ControllerConfig config(Map<String, String> values) {
     var properties = new Properties();
     properties.putAll(values);
-    return ControllerConfig.from(new PropertiesConfigProvider(properties));
+    return new ControllerConfig(new PropertiesConfigProvider(properties));
   }
 
 }

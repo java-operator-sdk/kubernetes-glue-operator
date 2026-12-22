@@ -46,7 +46,7 @@ As mentioned before there are solutions that are comparable to ours, and all of 
   does not handle related resources, and does not support ordering. In this terms is a bit more limited
   than *kubernetes-glue-operator*.
 
-- [Crossplane Composition](https://docs.crossplane.io/latest/concepts/compositions/) TODO
+- [Crossplane Composition](https://docs.crossplane.io/latest/composition/compositions/) TODO
 
 - [Kro](https://github.com/awslabs/kro) conceptually is also similar, compared to Glue for now is missing key features
   like related resources, depends-on relation and related conditions.

@@ -3,6 +3,8 @@ package io.javaoperatorsdk.operator.glue;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 
 import io.javaoperatorsdk.operator.Operator;
@@ -16,6 +18,9 @@ public class HealthServer implements AutoCloseable {
   private static final List<String> BASE_PATHS = List.of("/health", "/q/health");
 
   private final HttpServer server;
+  // By default requests are processed on the only thread that accepts them, so a single stalled
+  // connection would block all the probes
+  private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
   public HealthServer(int port, Operator operator) throws IOException {
     this(port, () -> operator.getRuntimeInfo().isStarted(),
@@ -24,6 +29,7 @@ public class HealthServer implements AutoCloseable {
 
   HealthServer(int port, BooleanSupplier started, BooleanSupplier healthy) throws IOException {
     server = HttpServer.create(new InetSocketAddress(port), 0);
+    server.setExecutor(executor);
     for (var basePath : BASE_PATHS) {
       addProbe(basePath + "/live", () -> true);
       addProbe(basePath + "/started", started);
@@ -50,6 +56,7 @@ public class HealthServer implements AutoCloseable {
   @Override
   public void close() {
     server.stop(0);
+    executor.shutdownNow();
   }
 
 }
