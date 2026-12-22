@@ -153,13 +153,14 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
   }
 
   // todo test
-  private void cleanupRemovedResourcesFromWorkflow(Context<Glue> context,
+  void cleanupRemovedResourcesFromWorkflow(Context<Glue> context,
       Glue primary) {
     context.getSecondaryResources(GenericKubernetesResource.class).forEach(r -> {
       String dependentName = r.getMetadata().getAnnotations().get(DEPENDENT_NAME_ANNOTATION_KEY);
-      // dependent name is null for related resources
-      if (dependentName != null && primary.getSpec().getChildResources().stream()
-          .filter(pr -> pr.getName().equals(dependentName)).findAny().isEmpty()) {
+      // related resources are secondary resources too, they might be children of another Glue
+      if (dependentName != null && Utils.isChildResourceOf(r, primary)
+          && primary.getSpec().getChildResources().stream()
+              .filter(pr -> pr.getName().equals(dependentName)).findAny().isEmpty()) {
         try {
           log.debug("Deleting resource with name: {}", dependentName + "for resource flow: {} "
               + primary.getMetadata().getName());

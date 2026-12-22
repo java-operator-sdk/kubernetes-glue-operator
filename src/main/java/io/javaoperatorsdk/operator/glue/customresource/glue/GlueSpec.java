@@ -31,6 +31,7 @@ public class GlueSpec {
   public String toString() {
     return "GlueSpec{" +
         "resources=" + childResources +
+        ", relatedResources=" + relatedResources +
         '}';
   }
 
@@ -41,11 +42,12 @@ public class GlueSpec {
     if (o == null || getClass() != o.getClass())
       return false;
     GlueSpec that = (GlueSpec) o;
-    return Objects.equals(childResources, that.childResources);
+    return Objects.equals(childResources, that.childResources)
+        && Objects.equals(relatedResources, that.relatedResources);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(childResources);
+    return Objects.hash(childResources, relatedResources);
   }
 }
