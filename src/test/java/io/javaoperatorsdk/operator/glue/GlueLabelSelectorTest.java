@@ -7,17 +7,11 @@ import org.junit.jupiter.api.Test;
 
 import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
-import io.javaoperatorsdk.operator.glue.reconciler.glue.GlueReconciler;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 
 import static io.javaoperatorsdk.operator.glue.TestUtils.INITIAL_RECONCILE_WAIT_TIMEOUT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
-@TestProfile(GlueLabelSelectorTest.LabelSelectorTestProfile.class)
 public class GlueLabelSelectorTest extends TestBase {
 
 
@@ -42,14 +36,11 @@ public class GlueLabelSelectorTest extends TestBase {
     });
   }
 
-  public static class LabelSelectorTestProfile implements QuarkusTestProfile {
-
-    @Override
-    public Map<String, String> getConfigOverrides() {
-      return Map.of(
-          "quarkus.operator-sdk.controllers." + GlueReconciler.GLUE_RECONCILER_NAME + ".selector",
-          LABEL_KEY + "=" + LABEL_VALUE);
-    }
+  @Override
+  protected Map<String, String> configOverrides() {
+    return Map.of(
+        "glue.operator.controllers.glue.selector",
+        LABEL_KEY + "=" + LABEL_VALUE);
   }
 
 }

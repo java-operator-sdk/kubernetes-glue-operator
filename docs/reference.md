@@ -175,9 +175,8 @@ See minimal `GlueOperator` [here](https://github.com/java-operator-sdk/kubernete
 
 ## Deployment
 
-Implementation is using [Quarkus Operator SDK (QOSDK)](https://github.com/quarkiverse/quarkus-operator-sdk), 
-the default [configuration options](https://docs.quarkiverse.io/quarkus-operator-sdk/dev/includes/quarkus-operator-sdk.html) 
-defined by QOSDK can be overridden using environment variables.
+Implementation is using [Java Operator SDK](https://github.com/operator-framework/java-operator-sdk), 
+see the supported [configuration options](#passing-configuration-values) below.
 
 With every release, there are Kubernetes resources provided to make an initial deployment very simple.
 See `kubernetes.yml` in [release assets](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases).
@@ -194,21 +193,58 @@ Cluster and various (single or multiple) namespace-scoped deployments are suppor
 
 To pass configuration values use [environment variables](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/) for the `Deployment`.
 
-Use the format that is defined in [quarkus](https://quarkus.io/guides/config-reference#environment-variables`).
+To get the name of the environment variable from the name of the property, replace every non-alphanumeric character with `_`
+and convert it to upper case. For example `glue.operator.controllers.glue.selector` can be set using 
+`GLUE_OPERATOR_CONTROLLERS_GLUE_SELECTOR`. For the properties of type map, where the key would be ambiguous in this format,
+use the name of the property as it is for the name of the environment variable.
+
+| Property                                                       | Description                                                                                                                                           | Default                |
+|----------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------|
+| `glue.operator.namespaces`                                     | Comma-separated list of namespaces to watch, for controllers without their own list. `JOSDK_WATCH_CURRENT` watches only the current namespace.        | all namespaces         |
+| `glue.operator.concurrent-reconciliation-threads`              | Maximum number of concurrent reconciliations                                                                                                          | Java Operator SDK default |
+| `glue.operator.concurrent-workflow-threads`                    | Maximum number of threads processing workflows                                                                                                        | Java Operator SDK default |
+| `glue.operator.termination-timeout`                            | How long to wait for the running reconciliations on shutdown, for example `10s`                                                                       | `0s`                   |
+| `glue.operator.cache-sync-timeout`                             | How long to wait for the caches to sync on startup                                                                                                    | `2m`                   |
+| `glue.operator.health-port`                                    | Port of the health probe endpoints: `/health/live`, `/health/started` and `/health/ready`                                                             | `8080`                 |
+| `glue.operator.glue-operator-managed-glue-label`               | Map, see [below](#sharding-with-label-selectors)                                                                                                      |                        |
+| `glue.operator.resource-label-selector`                        | Map, see [below](#label-selectors-managed-resources)                                                                                                  |                        |
+
+The following properties can be set for both controllers, where `<controller>` is either `glue` or `glue-operator`:
+
+| Property                                                            | Description                                                     |
+|---------------------------------------------------------------------|-----------------------------------------------------------------|
+| `glue.operator.controllers.<controller>.namespaces`                 | Comma-separated list of namespaces to watch                     |
+| `glue.operator.controllers.<controller>.selector`                   | Label selector for the custom resources                         |
+| `glue.operator.controllers.<controller>.shard-selector`             | Additional label selector, to split resources between instances |
+| `glue.operator.controllers.<controller>.finalizer`                  | Name of the finalizer                                           |
+| `glue.operator.controllers.<controller>.max-reconciliation-interval`| Maximum time between two reconciliations                        |
+| `glue.operator.controllers.<controller>.retry.max-attempts`         | Maximum number of retries                                       |
+| `glue.operator.controllers.<controller>.retry.interval.initial`     | Initial retry interval in milliseconds                          |
+| `glue.operator.controllers.<controller>.retry.interval.multiplier`  | Multiplier of the retry interval                                |
+| `glue.operator.controllers.<controller>.retry.interval.max`         | Maximum retry interval in milliseconds                          |
+
+Log levels can be set only with environment variables: `GLUE_OPERATOR_LOG_LEVEL` for the operator itself, and
+`GLUE_OPERATOR_ROOT_LOG_LEVEL` for everything else.
+
+#### Migrating from the Quarkus based versions
+
+Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.operator-sdk.*` equivalents of the properties
+above and `quarkus.http.port` are still supported, but deprecated. If both are set, the `glue.operator.*` one is used. 
+Every other `quarkus.*` property is ignored (for example `quarkus.log.*`, `quarkus.kubernetes-client.*` 
+or `quarkus.operator-sdk.controllers.<controller>.field-selectors`). A warning is logged on startup if any `quarkus.*` property is found.
 
 ### Sharding with label selectors
 
 The operator can be deployed to only target certain `Glue` or `GlueOperator` resources based on [label selectors](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/).
-You can use simply the [configuration](https://docs.quarkiverse.io/quarkus-operator-sdk/dev/includes/quarkus-operator-sdk.html#quarkus-operator-sdk_quarkus-operator-sdk-controllers-controllers-selector)
-from Quarkus Operator SDK to set the label selector for the reconciler.
+You can use the `selector` property of the controllers to set the label selector for the reconciler.
 
 The configuration for `Glue` looks like:
 
-`quarkus.operator-sdk.controllers.glue.selector=mylabel=myvalue` 
+`glue.operator.controllers.glue.selector=mylabel=myvalue` 
 
 for `GlueOperator`:
 
-`quarkus.operator-sdk.controllers.glue-operator.selector=mylabel=myvalue`
+`glue.operator.controllers.glue-operator.selector=mylabel=myvalue`
 
 This will work with any label selector for `GlueOperator` and with simple label selectors for `Glue`,
 thus in `key=value` or just `key` form. 
@@ -222,7 +258,7 @@ by a `GlueOperator` needs to be specified explicitly using
 [`glue.operator.glue-operator-managed-glue-label`](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/main/java/io/java-operator-sdk/operator/glue/ControllerConfig.java#L10-L10) 
 config key (which is a type of map). Therefore, for a label selector that specified two values for a glue:
 
-`quarkus.operator-sdk.controllers.glue.selector=mylabel1=value1,mylabel2=value2`
+`glue.operator.controllers.glue.selector=mylabel1=value1,mylabel2=value2`
 
 you need to add the following configuration params:
 

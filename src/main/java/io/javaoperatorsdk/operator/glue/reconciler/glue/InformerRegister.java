@@ -18,10 +18,7 @@ import io.javaoperatorsdk.operator.processing.GroupVersionKind;
 import io.javaoperatorsdk.operator.processing.event.ResourceID;
 import io.javaoperatorsdk.operator.processing.event.source.informer.InformerEventSource;
 
-import jakarta.inject.Singleton;
-
 // todo unit test
-@Singleton
 public class InformerRegister {
 
   private static final Logger log = LoggerFactory.getLogger(InformerRegister.class);

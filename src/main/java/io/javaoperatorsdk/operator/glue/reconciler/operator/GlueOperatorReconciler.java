@@ -2,7 +2,6 @@ package io.javaoperatorsdk.operator.glue.reconciler.operator;
 
 import java.util.*;
 
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,15 +21,12 @@ import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperatorSpec
 import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperatorStatus;
 import io.javaoperatorsdk.operator.glue.customresource.operator.Parent;
 import io.javaoperatorsdk.operator.glue.reconciler.ValidationAndStatusHandler;
-import io.javaoperatorsdk.operator.glue.reconciler.glue.GlueReconciler;
 import io.javaoperatorsdk.operator.glue.templating.GenericTemplateHandler;
 import io.javaoperatorsdk.operator.processing.GroupVersionKind;
 import io.javaoperatorsdk.operator.processing.event.NoEventSourceForClassException;
 import io.javaoperatorsdk.operator.processing.event.ResourceID;
 import io.javaoperatorsdk.operator.processing.event.source.EventSource;
 import io.javaoperatorsdk.operator.processing.event.source.informer.InformerEventSource;
-
-import jakarta.annotation.PostConstruct;
 
 @ControllerConfiguration(name = GlueOperatorReconciler.GLUE_OPERATOR_RECONCILER_NAME)
 public class GlueOperatorReconciler
@@ -44,15 +40,11 @@ public class GlueOperatorReconciler
   public static final String PARENT_RELATED_RESOURCE_NAME = "parent";
   public static final String GLUE_OPERATOR_RECONCILER_NAME = "glue-operator";
 
-  @ConfigProperty(name = "quarkus.operator-sdk.controllers." + GlueReconciler.GLUE_RECONCILER_NAME
-      + ".selector")
-  Optional<String> glueLabelSelector;
-
   private final ControllerConfig controllerConfig;
   private final ValidationAndStatusHandler validationAndErrorHandler;
   private final GenericTemplateHandler genericTemplateHandler;
 
-  private Map<String, String> defaultGlueLabels;
+  private final Map<String, String> defaultGlueLabels;
 
   private InformerEventSource<Glue, GlueOperator> glueEventSource;
 
@@ -62,10 +54,6 @@ public class GlueOperatorReconciler
     this.controllerConfig = controllerConfig;
     this.validationAndErrorHandler = validationAndStatusHandler;
     this.genericTemplateHandler = genericTemplateHandler;
-  }
-
-  @PostConstruct
-  void init() {
     defaultGlueLabels = initDefaultLabelsToAddToGlue();
   }
 
@@ -236,7 +224,7 @@ public class GlueOperatorReconciler
     if (!controllerConfig.glueOperatorManagedGlueLabel().isEmpty()) {
       res.putAll(controllerConfig.glueOperatorManagedGlueLabel());
     } else {
-      glueLabelSelector.ifPresent(ls -> {
+      controllerConfig.controllers().glue().selector().ifPresent(ls -> {
         if (ls.contains(",") || ls.contains("(")) {
           throw new GlueException(
               "Glue reconciler label selector contains non-simple label selector: " + ls +
