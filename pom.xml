@@ -19,7 +19,7 @@
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
     <fabric8-client.version>8.0.0</fabric8-client.version>
     <quarkus.version>4.0.1</quarkus.version>
-    <graalvm.version>24.1.2</graalvm.version>
+    <graalvm.version>25.6.5.1</graalvm.version>
     <mokito.version>5.11.0</mokito.version>
     <qosdk.version>8.0.0</qosdk.version>
     <assertj.version>3.27.7</assertj.version>
