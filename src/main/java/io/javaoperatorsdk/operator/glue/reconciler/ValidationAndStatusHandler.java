@@ -14,6 +14,7 @@ import io.fabric8.kubernetes.client.CustomResource;
 import io.javaoperatorsdk.operator.api.reconciler.ErrorStatusUpdateControl;
 import io.javaoperatorsdk.operator.api.reconciler.UpdateControl;
 import io.javaoperatorsdk.operator.glue.GlueException;
+import io.javaoperatorsdk.operator.glue.Utils;
 import io.javaoperatorsdk.operator.glue.customresource.AbstractStatus;
 import io.javaoperatorsdk.operator.glue.customresource.glue.DependentResourceSpec;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
@@ -106,6 +107,11 @@ public class ValidationAndStatusHandler {
         throw new GlueException("Child resource " + r.getName()
             + " depends on unknown child resource(s): " + String.join(",", unknown));
       }
+    });
+    // resources in a cycle would be never reconciled, the Glue never cleaned up
+    Utils.acyclicDependsOn(glueSpec.getChildResources(), cycle -> {
+      throw new GlueException("Child resources depend on each other in a cycle: "
+          + String.join(" -> ", cycle));
     });
   }
 

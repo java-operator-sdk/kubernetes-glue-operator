@@ -1,6 +1,7 @@
 package io.javaoperatorsdk.operator.glue.reconciler.glue;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import io.fabric8.kubernetes.client.dsl.base.PatchContext;
 import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.fabric8.kubernetes.client.utils.Serialization;
 import io.javaoperatorsdk.operator.api.reconciler.*;
+import io.javaoperatorsdk.operator.glue.GlueException;
 import io.javaoperatorsdk.operator.glue.Utils;
 import io.javaoperatorsdk.operator.glue.conditions.JavaScripCondition;
 import io.javaoperatorsdk.operator.glue.conditions.ReadyCondition;
@@ -103,6 +105,16 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
         primary.getMetadata().getNamespace());
 
     registerRelatedResourceInformers(context, primary);
+    if (isGlueOfAGlueOperator(primary)
+        && getParentRelatedResource(primary, context).isEmpty()) {
+      if (parentExistsOnServer(primary, context)) {
+        // removing the Glue finalizer now would leave the finalizer of the Glue on the parent
+        throw new GlueException("Parent resource of Glue not in the cache. Glue name: "
+            + primary.getMetadata().getName() + " namespace: "
+            + primary.getMetadata().getNamespace());
+      }
+      return cleanupWithoutParent(primary, context);
+    }
     var actualWorkflow = buildWorkflowAndRegisterInformers(primary, context);
     var result = actualWorkflow.cleanup(primary, context);
     result.throwAggregateExceptionIfErrorsPresent();
@@ -126,6 +138,47 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
 
       return DeleteControl.defaultDelete();
     }
+  }
+
+  /**
+   * The names of the child resources might be templated from the parent, so without it the workflow
+   * cannot be built. The children are deleted based on their owner reference or annotations
+   * instead.
+   */
+  private DeleteControl cleanupWithoutParent(Glue primary, Context<Glue> context) {
+    log.debug("Parent is gone, deleting children without workflow. Glue name: {} namespace: {}",
+        primary.getMetadata().getName(), primary.getMetadata().getNamespace());
+    var gvks = primary.getSpec().getChildResources().stream().map(Utils::getGVK)
+        .collect(Collectors.toSet());
+    gvks.forEach(gvk -> informerRegister.registerInformer(context, gvk, primary));
+    var children = context.getSecondaryResources(GenericKubernetesResource.class).stream()
+        .filter(r -> r.getMetadata().getAnnotations().containsKey(DEPENDENT_NAME_ANNOTATION_KEY)
+            && Utils.isChildResourceOf(r, primary))
+        .toList();
+    if (!children.isEmpty()) {
+      children.forEach(r -> context.getClient().resource(r).delete());
+      // reconciled again on the delete events
+      return DeleteControl.noFinalizerRemoval();
+    }
+    gvks.forEach(gvk -> informerRegister.deRegisterInformer(gvk, primary, context));
+    informerRegister.deRegisterInformerForRelatedResources(primary, context);
+    return DeleteControl.defaultDelete();
+  }
+
+  private boolean parentExistsOnServer(Glue primary, Context<Glue> context) {
+    return primary.getSpec().getRelatedResources().stream()
+        .filter(r -> r.getName().equals(PARENT_RELATED_RESOURCE_NAME))
+        .findAny()
+        .map(r -> {
+          var resources =
+              context.getClient().genericKubernetesResources(r.getApiVersion(), r.getKind());
+          var namespace = Utils.relatedResourceNamespace(primary, r);
+          var name = r.getResourceNames().get(0);
+          var parent = namespace == null ? resources.withName(name).get()
+              : resources.inNamespace(namespace).withName(name).get();
+          return parent != null;
+        })
+        .orElse(false);
   }
 
   @Override
@@ -187,8 +240,13 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
       dependentResources.put(spec.getName(), dr);
       nodeBuilders.put(spec.getName(), builder.addDependentResourceAndConfigure(dr));
     });
+    // unknown names and cycles are reported by the validation on reconcile, cleanup should still
+    // work
+    var dependsOn = Utils.acyclicDependsOn(primary.getSpec().getChildResources(),
+        cycle -> log.debug("Ignoring dependsOn cycle: {} of Glue: {}", cycle,
+            primary.getMetadata().getName()));
     primary.getSpec().getChildResources().forEach(spec -> configureNode(spec,
-        nodeBuilders.get(spec.getName()), dependentResources));
+        dependsOn.get(spec.getName()), nodeBuilders.get(spec.getName()), dependentResources));
 
     return builder.build();
   }
@@ -199,13 +257,24 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
     // todo test processing ns not as template
     // todo test processing ns as template
     // name can reference related resources todo doc
-    var targetNamespace = Utils.getNamespace(spec).map(ns -> genericTemplateHandler
-        .processTemplate(ns, primary, false, context));
-    var resourceInSameNamespaceAsPrimary =
-        targetNamespace.map(n -> n.trim().equals(primary.getMetadata().getNamespace().trim()))
-            .orElse(true);
+    var bulk = Boolean.TRUE.equals(spec.getBulk());
+    var glueNamespace = primary.getMetadata().getNamespace().trim();
+    Optional<String> targetNamespace;
+    boolean resourceInSameNamespaceAsPrimary;
+    if (bulk) {
+      // can be templated per item (like inside {#for}), so it cannot be rendered on its own; the
+      // items are garbage collected only if it is literally the namespace of the Glue
+      targetNamespace = Optional.empty();
+      resourceInSameNamespaceAsPrimary =
+          Utils.getNamespace(spec).map(n -> n.trim().equals(glueNamespace)).orElse(true);
+    } else {
+      targetNamespace = Utils.getNamespace(spec).map(ns -> genericTemplateHandler
+          .processTemplate(ns, primary, false, context));
+      resourceInSameNamespaceAsPrimary =
+          targetNamespace.map(n -> n.trim().equals(glueNamespace)).orElse(true);
+    }
     String name = null;
-    if (!Boolean.TRUE.equals(spec.getBulk())) {
+    if (!bulk) {
       name = genericTemplateHandler.processTemplate(Utils.getName(spec), primary, false, context);
     }
     var dr = createDependentResource(name, spec, resourceInSameNamespaceAsPrimary,
@@ -216,12 +285,10 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
     return dr;
   }
 
-  private void configureNode(DependentResourceSpec spec,
+  private void configureNode(DependentResourceSpec spec, List<String> dependsOn,
       WorkflowBuilder<Glue>.WorkflowNodeConfigurationBuilder nodeBuilder,
       Map<String, GenericDependentResource> dependentResources) {
-    // unknown names are reported by the validation on reconcile, cleanup should still work
-    spec.getDependsOn().stream().map(dependentResources::get).filter(Objects::nonNull)
-        .forEach(d -> nodeBuilder.dependsOn(d));
+    dependsOn.forEach(d -> nodeBuilder.dependsOn(dependentResources.get(d)));
     // if resources do not depend on another, there is no reason to add cleanup condition
     if (!spec.getDependsOn().isEmpty()) {
       var dr = dependentResources.get(spec.getName());

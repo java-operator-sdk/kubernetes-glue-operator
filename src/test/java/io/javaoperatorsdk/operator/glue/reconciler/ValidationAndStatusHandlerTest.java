@@ -30,6 +30,31 @@ class ValidationAndStatusHandlerTest {
   }
 
   @Test
+  void dependsOnCycleIsRejected() {
+    var spec = new GlueSpec();
+    spec.setChildResources(List.of(
+        new DependentResourceSpec().setName("a"),
+        new DependentResourceSpec().setName("b").setDependsOn(List.of("a", "c")),
+        new DependentResourceSpec().setName("c").setDependsOn(List.of("b"))));
+
+    assertThatThrownBy(() -> handler.checkIfValidGlueSpec(spec))
+        .isInstanceOf(GlueException.class)
+        .hasMessage("Child resources depend on each other in a cycle: b -> c -> b");
+  }
+
+  @Test
+  void dependsOnItselfIsRejected() {
+    var spec = new GlueSpec();
+    spec.setChildResources(List.of(
+        new DependentResourceSpec().setName("a"),
+        new DependentResourceSpec().setName("self").setDependsOn(List.of("self"))));
+
+    assertThatThrownBy(() -> handler.checkIfValidGlueSpec(spec))
+        .isInstanceOf(GlueException.class)
+        .hasMessage("Child resources depend on each other in a cycle: self -> self");
+  }
+
+  @Test
   void dependsOnLaterDeclaredChildIsValid() {
     var spec = new GlueSpec();
     spec.setChildResources(List.of(
