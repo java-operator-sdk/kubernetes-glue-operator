@@ -77,6 +77,9 @@ At the moment there are two types of built-in conditions provided:
 - **`ReadyCondition`** - check if a resource is up and running. Use it only as a `readyPostCondition`. See sample usage [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/mutation/mutation.glue.yaml#L24-L25).
 - **`JSCondition`** - a generic condition, that allows writing conditions in JavaScript. As input, all the resources are available which
   are either child or related. The script should return a boolean value.
+  Scripts are evaluated with [QuickJS](https://bellard.org/quickjs/) (via [quickjs4j](https://github.com/roastedroot/quickjs4j)), so
+  only the standard ECMAScript built-ins are available, plus `console.log`, whose output goes to the operator log.
+  There are no Node.js or browser APIs.
   See accessing the related resource in [WebPage sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/webpage/webpage.operator.yaml#L62-L64),
   and cross-referencing resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/TwoResourcesAndCondition.yaml#L23-L28).
 

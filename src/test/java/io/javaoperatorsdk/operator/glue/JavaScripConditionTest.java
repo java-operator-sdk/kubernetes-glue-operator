@@ -20,6 +20,7 @@ import io.javaoperatorsdk.operator.glue.customresource.glue.GlueSpec;
 import io.javaoperatorsdk.operator.glue.reconciler.glue.GlueReconciler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -86,6 +87,74 @@ class JavaScripConditionTest {
 
     var res = condition.isMet(dr, glue, mockContext);
     assertThat(res).isTrue();
+  }
+
+  @Test
+  void evaluatesToFalse() {
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of());
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(configMap()));
+
+    var condition = new JavaScripCondition("""
+            target.data.key1 == "otherValue";
+        """);
+
+    var res = condition.isMet(dr, dummyGlue, mockContext);
+    assertThat(res).isFalse();
+  }
+
+  @Test
+  void worksWithoutTargetResource() {
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of());
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.empty());
+
+    var condition = new JavaScripCondition("""
+            typeof target === "undefined";
+        """);
+
+    var res = condition.isMet(dr, dummyGlue, mockContext);
+    assertThat(res).isTrue();
+  }
+
+  @Test
+  void throwsExceptionIfScriptFails() {
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of());
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(configMap()));
+
+    var condition = new JavaScripCondition("""
+            target.notExistingField.key1 == "val1";
+        """);
+
+    assertThatThrownBy(() -> condition.isMet(dr, dummyGlue, mockContext))
+        .isInstanceOf(GlueException.class)
+        .hasMessageContaining("TypeError");
+  }
+
+  @Test
+  void throwsExceptionOnSyntaxError() {
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of());
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(configMap()));
+
+    var condition = new JavaScripCondition("""
+            target.data.key1 == ;
+        """);
+
+    assertThatThrownBy(() -> condition.isMet(dr, dummyGlue, mockContext))
+        .isInstanceOf(GlueException.class)
+        .hasMessageContaining("SyntaxError");
+  }
+
+  @Test
+  void throwsExceptionIfScriptDoesNotEvaluateToBoolean() {
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of());
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(configMap()));
+
+    var condition = new JavaScripCondition("""
+            target.data.key1;
+        """);
+
+    assertThatThrownBy(() -> condition.isMet(dr, dummyGlue, mockContext))
+        .isInstanceOf(GlueException.class)
+        .hasMessageContaining("val1");
   }
 
   private GenericKubernetesResource configMap() {
