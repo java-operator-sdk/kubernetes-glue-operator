@@ -35,8 +35,8 @@ class LegacyConfigCheckTest {
         "QUARKUS_OPERATOR_SDK_CONTROLLERS_GLUE_NAMESPACES", "JOSDK_ALL_NAMESPACES",
         "QUARKUS_OPERATOR_SDK_CONTROLLERS_GLUE_OPERATOR_SELECTOR", "",
         "QUARKUS_LOG_LEVEL", "DEBUG",
-        "JOSDK_CONTROLLER_GLUE_LABEL_SELECTOR", "a=b",
-        "GLUE_OPERATOR_GLUE_OPERATOR_MANAGED_GLUE_LABEL", "a=b",
+        "GLUE_CONTROLLER_GLUE_LABEL_SELECTOR", "a=b",
+        "GLUE_OPERATOR_MANAGED_GLUE_LABEL", "a=b",
         "glue.operator.resource-label-selector", "v1#ConfigMap=a=b");
 
     assertThatCode(() -> LegacyConfigCheck.failIfScopeIsLimited(properties))

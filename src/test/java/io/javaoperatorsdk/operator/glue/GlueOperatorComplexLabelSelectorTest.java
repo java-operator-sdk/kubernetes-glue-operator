@@ -53,11 +53,11 @@ public class GlueOperatorComplexLabelSelectorTest extends TestBase {
   @Override
   protected Map<String, String> configOverrides() {
     return Map.of(
-        "josdk.controller.glue.label-selector",
+        "glue.controller.glue.label-selector",
         // complex label selector with 2 values checked
         GLUE_LABEL_KEY1 + "=" + LABEL_VALUE + "," + GLUE_LABEL_KEY2 + "=" + LABEL_VALUE,
         // explicit labels added to glue
-        "glue.operator.glue-operator-managed-glue-label",
+        "glue.operator.managed-glue-label",
         GLUE_LABEL_KEY1 + "=" + LABEL_VALUE + "," + GLUE_LABEL_KEY2 + "=" + LABEL_VALUE);
   }
 

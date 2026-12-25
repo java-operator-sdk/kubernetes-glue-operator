@@ -15,9 +15,9 @@ class LegacyConfigCheck {
   private static final String QOSDK_PREFIX = "QUARKUS_OPERATOR_SDK_";
   // these were maps, where the key was part of the name of the property
   private static final String MANAGED_GLUE_LABEL_PREFIX =
-      normalize(ControllerConfig.MANAGED_GLUE_LABEL_KEY) + "_";
+      normalize("glue.operator.glue-operator-managed-glue-label") + "_";
   private static final String RESOURCE_LABEL_SELECTOR_PREFIX =
-      normalize(ControllerConfig.RESOURCE_LABEL_SELECTOR_KEY) + "_";
+      normalize("glue.operator.resource-label-selector") + "_";
 
   private LegacyConfigCheck() {}
 

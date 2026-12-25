@@ -16,7 +16,7 @@ class ControllerConfigTest {
   void everythingIsOptional() {
     var config = config(Map.of());
 
-    assertThat(config.glueOperatorManagedGlueLabel()).isEmpty();
+    assertThat(config.managedGlueLabel()).isEmpty();
     assertThat(config.resourceLabelSelector()).isEmpty();
     assertThat(config.healthPort()).isEqualTo(ControllerConfig.DEFAULT_HEALTH_PORT);
   }
@@ -29,7 +29,7 @@ class ControllerConfigTest {
         "v1#ConfigMap=a=b,c!=d; apps/v1#Deployment=e in (f,g);",
         ControllerConfig.HEALTH_PORT_KEY, "9090"));
 
-    assertThat(config.glueOperatorManagedGlueLabel())
+    assertThat(config.managedGlueLabel())
         .containsExactly(Map.entry("label1", "value1"), Map.entry("label2", ""));
     assertThat(config.resourceLabelSelector())
         .containsExactly(Map.entry("v1#ConfigMap", "a=b,c!=d"),

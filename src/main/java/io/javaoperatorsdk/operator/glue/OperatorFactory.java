@@ -28,7 +28,8 @@ public class OperatorFactory {
   /** Creates the operator with all the reconcilers registered, but does not start it. */
   public static Operator create(ControllerConfig config, ConfigProvider configProvider,
       KubernetesClient client) {
-    var configLoader = new ConfigLoader(configProvider);
+    var configLoader = new ConfigLoader(configProvider, ControllerConfig.CONTROLLER_KEY_PREFIX,
+        ControllerConfig.OPERATOR_KEY_PREFIX);
     var validationAndStatusHandler = new ValidationAndStatusHandler();
     var templateHandler = new GenericTemplateHandler();
     var informerRegister = new InformerRegister(new InformerProducer(), config);

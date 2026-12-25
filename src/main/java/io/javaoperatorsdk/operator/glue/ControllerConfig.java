@@ -11,27 +11,35 @@ import io.javaoperatorsdk.operator.config.loader.ConfigProvider;
  */
 public class ControllerConfig {
 
-  static final String PREFIX = "glue.operator.";
-  static final String MANAGED_GLUE_LABEL_KEY = PREFIX + "glue-operator-managed-glue-label";
+  /**
+   * Prefix of the generic options of the operator, handled by the configuration loader of Java
+   * Operator SDK, instead of its default {@code josdk.}.
+   */
+  public static final String OPERATOR_KEY_PREFIX = "glue.";
+  /** Prefix of the generic options of a controller, followed by its name and the option. */
+  public static final String CONTROLLER_KEY_PREFIX = OPERATOR_KEY_PREFIX + "controller.";
+
+  static final String PREFIX = OPERATOR_KEY_PREFIX + "operator.";
+  static final String MANAGED_GLUE_LABEL_KEY = PREFIX + "managed-glue-label";
   static final String RESOURCE_LABEL_SELECTOR_KEY = PREFIX + "resource-label-selector";
   static final String HEALTH_PORT_KEY = PREFIX + "health-port";
 
   static final int DEFAULT_HEALTH_PORT = 8080;
 
-  private final Map<String, String> glueOperatorManagedGlueLabel;
+  private final Map<String, String> managedGlueLabel;
   private final Map<String, String> resourceLabelSelector;
   private final int healthPort;
 
   public ControllerConfig(ConfigProvider provider) {
-    glueOperatorManagedGlueLabel = map(provider, MANAGED_GLUE_LABEL_KEY, ",");
+    managedGlueLabel = map(provider, MANAGED_GLUE_LABEL_KEY, ",");
     // label selectors might contain a comma
     resourceLabelSelector = map(provider, RESOURCE_LABEL_SELECTOR_KEY, ";");
     healthPort = provider.getValue(HEALTH_PORT_KEY, Integer.class).orElse(DEFAULT_HEALTH_PORT);
   }
 
   /** Labels added to the Glue resources created for a GlueOperator. */
-  public Map<String, String> glueOperatorManagedGlueLabel() {
-    return glueOperatorManagedGlueLabel;
+  public Map<String, String> managedGlueLabel() {
+    return managedGlueLabel;
   }
 
   /** Label selectors by resource type, in form '[group/]version#kind'. */

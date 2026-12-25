@@ -39,7 +39,7 @@ public class GlueLabelSelectorTest extends TestBase {
   @Override
   protected Map<String, String> configOverrides() {
     return Map.of(
-        "josdk.controller.glue.label-selector",
+        "glue.controller.glue.label-selector",
         LABEL_KEY + "=" + LABEL_VALUE);
   }
 

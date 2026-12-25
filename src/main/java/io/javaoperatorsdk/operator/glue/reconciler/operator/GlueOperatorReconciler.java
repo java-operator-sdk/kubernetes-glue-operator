@@ -222,14 +222,14 @@ public class GlueOperatorReconciler
 
   private Map<String, String> initDefaultLabelsToAddToGlue(String ls) {
     Map<String, String> res = new HashMap<>();
-    if (!controllerConfig.glueOperatorManagedGlueLabel().isEmpty()) {
-      res.putAll(controllerConfig.glueOperatorManagedGlueLabel());
+    if (!controllerConfig.managedGlueLabel().isEmpty()) {
+      res.putAll(controllerConfig.managedGlueLabel());
     } else if (ls != null && !ls.isBlank()) {
       if (ls.contains(",") || ls.contains("(")) {
         throw new GlueException(
             "Glue reconciler label selector contains non-simple label selector: " + ls +
                 ". Specify Glue label selector in simple form ('key=value' or 'key') " +
-                "or configure 'glue.operator.glue-operator-managed-glue-label'");
+                "or configure 'glue.operator.managed-glue-label'");
       }
       String[] labelSelectorParts = ls.split("=");
       if (labelSelectorParts.length > 2) {
