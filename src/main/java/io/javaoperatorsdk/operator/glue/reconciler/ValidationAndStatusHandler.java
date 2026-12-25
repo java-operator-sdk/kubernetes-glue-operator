@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,6 +94,19 @@ public class ValidationAndStatusHandler {
   public void checkIfValidGlueSpec(GlueSpec glueSpec) {
     checkIfBulkProvidesResourceTemplate(glueSpec);
     checkIfNamesAreUnique(glueSpec);
+    checkIfDependsOnReferencesChildResources(glueSpec);
+  }
+
+  private void checkIfDependsOnReferencesChildResources(GlueSpec glueSpec) {
+    var childNames = glueSpec.getChildResources().stream().map(DependentResourceSpec::getName)
+        .collect(Collectors.toSet());
+    glueSpec.getChildResources().forEach(r -> {
+      var unknown = r.getDependsOn().stream().filter(d -> !childNames.contains(d)).toList();
+      if (!unknown.isEmpty()) {
+        throw new GlueException("Child resource " + r.getName()
+            + " depends on unknown child resource(s): " + String.join(",", unknown));
+      }
+    });
   }
 
   private void checkIfBulkProvidesResourceTemplate(GlueSpec glueSpec) {

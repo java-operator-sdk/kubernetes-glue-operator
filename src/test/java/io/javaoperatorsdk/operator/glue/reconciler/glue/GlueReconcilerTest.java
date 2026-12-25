@@ -1,5 +1,7 @@
 package io.javaoperatorsdk.operator.glue.reconciler.glue;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -9,9 +11,20 @@ import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.NamespaceableResource;
 import io.javaoperatorsdk.operator.api.reconciler.Context;
+import io.javaoperatorsdk.operator.api.reconciler.dependent.GarbageCollected;
+import io.javaoperatorsdk.operator.glue.customresource.glue.DependentResourceSpec;
+import io.javaoperatorsdk.operator.glue.customresource.glue.RelatedResourceSpec;
+import io.javaoperatorsdk.operator.glue.dependent.GenericBulkDependentResource;
+import io.javaoperatorsdk.operator.glue.reconciler.operator.GlueOperatorReconciler;
+import io.javaoperatorsdk.operator.glue.templating.GenericTemplateHandler;
+import io.javaoperatorsdk.operator.processing.event.EventSourceRetriever;
+import io.javaoperatorsdk.operator.processing.event.source.informer.InformerEventSource;
 
 import static io.javaoperatorsdk.operator.glue.ChildResourceTestData.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class GlueReconcilerTest {
@@ -60,7 +73,71 @@ class GlueReconcilerTest {
     verify(resourceOp, times(2)).delete();
   }
 
+  @Test
+  @SuppressWarnings("unchecked")
+  void dependsOnCanReferenceChildDeclaredLater() {
+    var glue = glue("glue-a");
+    glue.getSpec().setChildResources(List.of(
+        configMapSpec("first").setDependsOn(List.of("second")),
+        configMapSpec("second")));
+
+    var workflow = workflowReconciler().buildWorkflowAndRegisterInformers(glue,
+        mock(Context.class));
+
+    assertThat(workflow.getDependentResourcesByName()).containsOnlyKeys("first", "second");
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void bulkResourceWithDependsOnIsBulk() {
+    var glue = glue("glue-a");
+    var bulk = new DependentResourceSpec().setName("bulk").setResourceTemplate("""
+        items:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: cm-1
+        """).setDependsOn(List.of("cm"));
+    bulk.setBulk(true);
+    glue.getSpec().setChildResources(List.of(configMapSpec("cm"), bulk));
+
+    var workflow = workflowReconciler().buildWorkflowAndRegisterInformers(glue,
+        mock(Context.class));
+
+    assertThat(workflow.getDependentResourcesByName().get("bulk"))
+        .isInstanceOf(GenericBulkDependentResource.class)
+        .isNotInstanceOf(GarbageCollected.class);
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void parentNotInCacheIsEmpty() {
+    var glue = glue("glue-a");
+    glue.getSpec().setRelatedResources(List.of(new RelatedResourceSpec()
+        .setName(GlueOperatorReconciler.PARENT_RELATED_RESOURCE_NAME)
+        .setApiVersion("v1").setKind("ConfigMap")
+        .setResourceNames(List.of("deleted-parent"))));
+    var context = mock(Context.class);
+    var eventSourceRetriever = mock(EventSourceRetriever.class);
+    var informer = mock(InformerEventSource.class);
+    when(context.eventSourceRetriever()).thenReturn(eventSourceRetriever);
+    when(eventSourceRetriever.getEventSourceFor(eq(GenericKubernetesResource.class), anyString()))
+        .thenReturn(informer);
+    when(informer.get(any())).thenReturn(Optional.empty());
+
+    assertThat(reconciler().getParentRelatedResource(glue, context)).isEmpty();
+  }
+
   static GlueReconciler reconciler() {
     return new GlueReconciler(null, null, null);
+  }
+
+  static GlueReconciler workflowReconciler() {
+    return new GlueReconciler(null, mock(InformerRegister.class), new GenericTemplateHandler());
+  }
+
+  static DependentResourceSpec configMapSpec(String name) {
+    return new DependentResourceSpec().setName(name)
+        .setResource(configMap("cm-" + name, name));
   }
 }

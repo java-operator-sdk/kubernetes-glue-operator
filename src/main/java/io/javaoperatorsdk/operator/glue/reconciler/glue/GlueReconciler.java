@@ -23,6 +23,7 @@ import io.javaoperatorsdk.operator.glue.customresource.glue.condition.JavaScript
 import io.javaoperatorsdk.operator.glue.customresource.glue.condition.ReadyConditionSpec;
 import io.javaoperatorsdk.operator.glue.dependent.GCGenericBulkDependentResource;
 import io.javaoperatorsdk.operator.glue.dependent.GCGenericDependentResource;
+import io.javaoperatorsdk.operator.glue.dependent.GenericBulkDependentResource;
 import io.javaoperatorsdk.operator.glue.dependent.GenericDependentResource;
 import io.javaoperatorsdk.operator.glue.reconciler.ValidationAndStatusHandler;
 import io.javaoperatorsdk.operator.glue.reconciler.operator.GlueOperatorReconciler;
@@ -173,21 +174,27 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
     });
   }
 
-  private io.javaoperatorsdk.operator.processing.dependent.workflow.Workflow<Glue> buildWorkflowAndRegisterInformers(
+  io.javaoperatorsdk.operator.processing.dependent.workflow.Workflow<Glue> buildWorkflowAndRegisterInformers(
       Glue primary, Context<Glue> context) {
     var builder = new WorkflowBuilder<Glue>();
 
-    Map<String, GenericDependentResource> genericDependentResourceMap = new HashMap<>();
-    primary.getSpec().getChildResources().forEach(spec -> createAndAddDependentToWorkflow(primary,
-        context, spec, genericDependentResourceMap, builder));
+    // dependents are added first, so dependsOn can reference resources declared later
+    Map<String, GenericDependentResource> dependentResources = new HashMap<>();
+    Map<String, WorkflowBuilder<Glue>.WorkflowNodeConfigurationBuilder> nodeBuilders =
+        new HashMap<>();
+    primary.getSpec().getChildResources().forEach(spec -> {
+      var dr = createDependentAndRegisterInformer(primary, context, spec);
+      dependentResources.put(spec.getName(), dr);
+      nodeBuilders.put(spec.getName(), builder.addDependentResourceAndConfigure(dr));
+    });
+    primary.getSpec().getChildResources().forEach(spec -> configureNode(spec,
+        nodeBuilders.get(spec.getName()), dependentResources));
 
     return builder.build();
   }
 
-  private void createAndAddDependentToWorkflow(Glue primary, Context<Glue> context,
-      DependentResourceSpec spec,
-      Map<String, GenericDependentResource> genericDependentResourceMap,
-      WorkflowBuilder<Glue> builder) {
+  private GenericDependentResource createDependentAndRegisterInformer(Glue primary,
+      Context<Glue> context, DependentResourceSpec spec) {
 
     // todo test processing ns not as template
     // todo test processing ns as template
@@ -206,20 +213,34 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
     GroupVersionKind gvk = dr.getGroupVersionKind();
     var es = informerRegister.registerInformer(context, gvk, primary);
     dr.setEventSource(es);
+    return dr;
+  }
 
-    var nodeBuilder = builder.addDependentResourceAndConfigure(dr);
-    spec.getDependsOn().forEach(s -> nodeBuilder.dependsOn(genericDependentResourceMap.get(s)));
+  private void configureNode(DependentResourceSpec spec,
+      WorkflowBuilder<Glue>.WorkflowNodeConfigurationBuilder nodeBuilder,
+      Map<String, GenericDependentResource> dependentResources) {
+    // unknown names are reported by the validation on reconcile, cleanup should still work
+    spec.getDependsOn().stream().map(dependentResources::get).filter(Objects::nonNull)
+        .forEach(d -> nodeBuilder.dependsOn(d));
     // if resources do not depend on another, there is no reason to add cleanup condition
     if (!spec.getDependsOn().isEmpty()) {
-      nodeBuilder.withDeletePostcondition(deletePostCondition);
+      var dr = dependentResources.get(spec.getName());
+      nodeBuilder.withDeletePostcondition(dr instanceof GenericBulkDependentResource bulk
+          ? bulkResourcesDeletedCondition(bulk)
+          : deletePostCondition);
     }
-    genericDependentResourceMap.put(spec.getName(), dr);
 
     Optional.ofNullable(spec.getReadyPostCondition())
         .ifPresent(c -> nodeBuilder.withReadyPostcondition(toCondition(c)));
     Optional.ofNullable(spec.getCondition())
         .ifPresent(c -> nodeBuilder.withReconcilePrecondition(toCondition(c)));
+  }
 
+  // KubernetesResourceDeletedCondition looks up a single resource, which a bulk resource has not
+  private static Condition<GenericKubernetesResource, Glue> bulkResourcesDeletedCondition(
+      GenericBulkDependentResource bulk) {
+    return (dependentResource, primary, context) -> bulk.getSecondaryResources(primary, context)
+        .isEmpty();
   }
 
   private GenericDependentResource createDependentResource(String resourceName,
@@ -241,10 +262,14 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
               spec.isClusterScoped(), spec.getMatcher());
     } else {
       return spec.getResourceTemplate() != null
-          ? new GenericDependentResource(genericTemplateHandler,
-              spec.getResourceTemplate(), spec.getName(), resourceName, namespace,
-              spec.isClusterScoped(),
-              spec.getMatcher())
+          ? Boolean.TRUE.equals(spec.getBulk())
+              ? new GenericBulkDependentResource(genericTemplateHandler,
+                  spec.getResourceTemplate(), spec.getName(), spec.isClusterScoped(),
+                  spec.getMatcher())
+              : new GenericDependentResource(genericTemplateHandler,
+                  spec.getResourceTemplate(), spec.getName(), resourceName, namespace,
+                  spec.isClusterScoped(),
+                  spec.getMatcher())
           : new GenericDependentResource(genericTemplateHandler,
               spec.getResource(), spec.getName(), resourceName, namespace, spec.isClusterScoped(),
               spec.getMatcher());
@@ -338,7 +363,7 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
             .build());
   }
 
-  private Optional<GenericKubernetesResource> getParentRelatedResource(Glue primary,
+  Optional<GenericKubernetesResource> getParentRelatedResource(Glue primary,
       Context<Glue> context) {
     var parentRelated = primary.getSpec().getRelatedResources().stream()
         .filter(r -> r.getName().equals(PARENT_RELATED_RESOURCE_NAME))
@@ -355,7 +380,8 @@ public class GlueReconciler implements Reconciler<Glue>, Cleaner<Glue> {
       if (relatedResources.isEmpty()) {
         return Optional.empty();
       } else {
-        return Optional.of(relatedResources.entrySet().iterator().next().getValue());
+        // the value is null if the parent is not in the cache (anymore)
+        return Optional.ofNullable(relatedResources.entrySet().iterator().next().getValue());
       }
     });
   }
