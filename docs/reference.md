@@ -48,16 +48,23 @@ It has several attributes:
 
 - **`name`** - is a mandatory unique (unique also regarding related resources) attribute.
   The resource is referenced by this name from other places, typically other resource templates and `JSCondition`.
-  If it is used in a `JSCondition` the `name` must be a valid JavaScript variable name.
+  The resource is available in a `JSCondition` only if the `name` is a valid JavaScript variable name: letters, digits, `_` and `$`,
+  not starting with a digit, and not a reserved word (like `new` or `default`). Resources with other names (like `my-config`)
+  are not available in the script, but do not affect the conditions not using them. Do not use the name `target`, see `JSCondition` below.
 - **`clusterScoped`** - a flag to indicate if the resource is cluster scoped. Default value is `false`. 
   It is mandatory to set this for cluster scoped resources.
 - **`resource`** - is the desired state of the resource applied by default using Server Side Apply. The resource is templated using
   [qute templating engine](https://quarkus.io/guides/qute-reference), other resources can be referenced from the templates, see below.  
-  If the resource is namespace scoped and the namespace attribute is not specified in `.metadata` automatically the namespace of `Glue` 
-  is used.
 - **`resourceTemplate`** - a string template for the resource that allows the use of all features of Qute. See sample [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/SimpleBulk.yaml).  
+  Since the template is not valid YAML before rendering, `metadata.name` and `metadata.namespace` are read from the text of the template:
+  they must be direct children of the `metadata` of the resource (not of a nested one, like `spec.template.metadata`), in block style.
+  Their values can be literals or Qute expressions on the same line (like `name: "{parent.metadata.name}-cm"`), but must not be conditional
+  (inside `{#if}`) or use variables defined by Qute sections (like `{#for}` or `{#let}`), except the namespace of bulk resources.
+  `metadata.name` is mandatory, except for bulk resources.
 - **`dependsOn`** - is a list of names of other child resources (not related resources). The resource is not reconciled until all the resources
    which it depends on are not reconciled and ready (if there is a `readyPostCondition` present). 
+   The order of the child resources does not matter, a resource can depend on one declared after it. Unknown names and resources
+   depending on each other in a cycle are reported in `status.errorMessage`, and the `Glue` is not reconciled.
    Note that during the cleanup phase (when a `Glue` is deleted) resources are cleaned up in reverse order.
 - **`condition`** - a condition to specify if the resource should be there or not, thus even if the condition is evaluated to be `true`
    and the resource is created, if one of the following reconciliations the condition is evaluated to `false` the resource is deleted.
@@ -70,13 +77,18 @@ It has several attributes:
   so you can always opt out the matching (use value `NONE`), and update the resource on every reconciliation.
 - **`bulk`** - a flag to indicate if the child resource is a bulk resource (see below), default is `false`.
 
+If the resource is namespace scoped and the namespace is not specified in `.metadata`, the namespace of `Glue` is used, 
+also for `resourceTemplate` and the items of bulk resources. The existing resource is looked up only in that namespace.
+
 #### Built-in conditions
 
 At the moment there are two types of built-in conditions provided:
 
 - **`ReadyCondition`** - check if a resource is up and running. Use it only as a `readyPostCondition`. See sample usage [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/mutation/mutation.glue.yaml#L24-L25).
-- **`JSCondition`** - a generic condition, that allows writing conditions in JavaScript. As input, all the resources are available which
-  are either child or related. The script should return a boolean value.
+- **`JSCondition`** - a generic condition, that allows writing conditions in JavaScript. As input, the child and related resources
+  are available as variables named after their `name`, if it is a valid JavaScript variable name (resources of a related resource
+  with multiple `resourceNames` are not available). The resource of the condition itself is available as `target` once it exists.
+  The script should return a boolean value.
   See accessing the related resource in [WebPage sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/webpage/webpage.operator.yaml#L62-L64),
   and cross-referencing resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/TwoResourcesAndCondition.yaml#L23-L28).
 
@@ -86,6 +98,9 @@ Bulk is a type of child resource that handles a dynamic number of resources. For
 To use bulk resources set `bulk` flag of `childResource` to `true`. For now, **only** `resourceTemplate` is allowed in bulk resources, where you specify a yaml that contains 
 a list of resources under `items` key. As for non-bulk resources, all the related resources, parent and other child resources which this resource `dependsOn`, are available in the template.
 Naturally, only one kind of resource is allowed in the generated resource list.
+The namespace of the items can be templated per item (like `namespace: {ns}` inside `{#for}`). If a namespace is set and it is not
+literally the namespace of the `Glue`, or the bulk resource uses `dependsOn` or `clusterScoped`, the items are deleted by the operator
+on cleanup, instead of by Kubernetes garbage collection.
 
 In the following sample, the number of created `ConfigMaps` is based on the `replicas` value from the `.spec` of the custom resource:
 
@@ -132,10 +147,11 @@ The following attributes can be defined for a related resource:
 
 ### Referencing other resources
 
-Both in `JSCondition` and resource templates other resources can be referenced by the name. 
+Resource templates can reference other resources by the name, and so can `JSCondition` if the name is a valid JavaScript variable name. 
 
-If there are more `resourceNames` specified for a related resource, the resource is referenced in a form
+If there are more `resourceNames` specified for a related resource, the resource is referenced in templates in a form
 `[related resource name]#[resource name]`. See sample [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/MultiNameRelatedResource.yaml).
+These resources are not available in a `JSCondition`, since such a name is not a valid JavaScript variable name.
 
 When a resource `B` references another resource `A`, resource `A` will be guaranteed to be in the cache - especially for initial reconciliation when the resource is created -
 only if `B` depends on `A` on it. This is natural, in other words, after reconciliation up-to-date version of the resource is guaranteed to be in the cache after reconciliation.
