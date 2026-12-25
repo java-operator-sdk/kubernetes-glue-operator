@@ -141,7 +141,9 @@ public class Utils {
     if (spec.getResource() != null) {
       return spec.getResource().getMetadata().getName();
     } else {
-      return getPropertyValueFromTemplate(spec.getResourceTemplate(), "name");
+      return getMetadataPropertyValueFromTemplate(spec.getResourceTemplate(), "name")
+          .orElseThrow(() -> new IllegalArgumentException(
+              "Template does not contain metadata.name. " + spec.getResourceTemplate()));
     }
   }
 
@@ -165,8 +167,79 @@ public class Utils {
     if (spec.getResource() != null) {
       return Optional.ofNullable(spec.getResource().getMetadata().getNamespace());
     } else {
-      return getOptionalPropertyValueFromTemplate(spec.getResourceTemplate(), "namespace");
+      return getMetadataPropertyValueFromTemplate(spec.getResourceTemplate(), "namespace");
     }
+  }
+
+  /**
+   * Reads a direct child of the first {@code metadata:} block of a template. The template is not
+   * parsed as YAML, since before rendering it is not valid YAML. Lines of Qute section tags (like
+   * <code>{#if ...}</code>) are skipped. Surrounding quotes are removed from the value.
+   */
+  static Optional<String> getMetadataPropertyValueFromTemplate(String resourceTemplate,
+      String property) {
+    var key = property + ":";
+    int metadataIndent = -1;
+    int childIndent = -1;
+    for (var line : resourceTemplate.lines().toList()) {
+      var content = line.strip();
+      if (content.isEmpty() || content.startsWith("#") || isQuteSectionTag(content)) {
+        continue;
+      }
+      int indent = indentation(line);
+      var keyValue = content.startsWith("- ") ? content.substring(2).strip() : content;
+      if (metadataIndent < 0) {
+        if (withoutComment(keyValue).equals("metadata:")) {
+          metadataIndent = indent;
+        }
+        continue;
+      }
+      if (indent <= metadataIndent) {
+        break;
+      }
+      if (childIndent < 0) {
+        childIndent = indent;
+      }
+      if (indent == childIndent && keyValue.startsWith(key)) {
+        return Optional.of(unquote(withoutComment(keyValue.substring(key.length()))));
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static boolean isQuteSectionTag(String content) {
+    return content.startsWith("{#") || content.startsWith("{/") || content.startsWith("{!");
+  }
+
+  /** Indentation of the key, a list item marker ("- ") counts as indentation. */
+  private static int indentation(String line) {
+    int i = 0;
+    while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '-')) {
+      if (line.charAt(i) == '-' && (i + 1 >= line.length() || line.charAt(i + 1) != ' ')) {
+        break;
+      }
+      i++;
+    }
+    return i;
+  }
+
+  private static String withoutComment(String value) {
+    var trimmed = value.strip();
+    if (trimmed.startsWith("\"") || trimmed.startsWith("'")) {
+      int closingQuote = trimmed.indexOf(trimmed.charAt(0), 1);
+      return closingQuote < 0 ? trimmed : trimmed.substring(0, closingQuote + 1);
+    }
+    int comment = trimmed.indexOf(" #");
+    return comment < 0 ? trimmed : trimmed.substring(0, comment).strip();
+  }
+
+  private static String unquote(String value) {
+    if (value.length() >= 2
+        && ((value.startsWith("\"") && value.endsWith("\""))
+            || (value.startsWith("'") && value.endsWith("'")))) {
+      return value.substring(1, value.length() - 1);
+    }
+    return value;
   }
 
   public static String getApiVersionFromTemplate(String resourceTemplate) {
