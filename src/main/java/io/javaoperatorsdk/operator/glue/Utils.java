@@ -1,6 +1,7 @@
 package io.javaoperatorsdk.operator.glue;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -121,6 +122,46 @@ public class Utils {
         && (primaryType == null || GLUE_GVK_STRING.equals(primaryType));
   }
 
+  /**
+   * The dependsOn relations of the child resources by name, without unknown names and without the
+   * relations that would close a cycle, so a workflow can be built (and cleaned up) for any spec.
+   * Each cycle found is passed to {@code onCycle}, like {@code [a, b, a]}.
+   */
+  public static Map<String, List<String>> acyclicDependsOn(List<DependentResourceSpec> children,
+      Consumer<List<String>> onCycle) {
+    Map<String, List<String>> dependsOn = new LinkedHashMap<>();
+    children.forEach(c -> dependsOn.putIfAbsent(c.getName(), c.getDependsOn()));
+    Map<String, List<String>> res = new HashMap<>();
+    var path = new ArrayList<String>();
+    dependsOn.keySet().forEach(n -> visitDependsOn(n, dependsOn, path, res, onCycle));
+    return res;
+  }
+
+  private static void visitDependsOn(String name, Map<String, List<String>> dependsOn,
+      List<String> path, Map<String, List<String>> res, Consumer<List<String>> onCycle) {
+    if (res.containsKey(name)) {
+      return;
+    }
+    path.add(name);
+    var relations = new ArrayList<String>();
+    for (var dependency : dependsOn.get(name)) {
+      if (!dependsOn.containsKey(dependency)) {
+        continue;
+      }
+      int index = path.indexOf(dependency);
+      if (index >= 0) {
+        var cycle = new ArrayList<>(path.subList(index, path.size()));
+        cycle.add(dependency);
+        onCycle.accept(cycle);
+        continue;
+      }
+      visitDependsOn(dependency, dependsOn, path, res, onCycle);
+      relations.add(dependency);
+    }
+    path.remove(path.size() - 1);
+    res.put(name, relations);
+  }
+
   public static GenericKubernetesResource getResourceForSSAFrom(
       GenericKubernetesResource resourceFromServer) {
     var res = new GenericKubernetesResource();
@@ -141,7 +182,9 @@ public class Utils {
     if (spec.getResource() != null) {
       return spec.getResource().getMetadata().getName();
     } else {
-      return getPropertyValueFromTemplate(spec.getResourceTemplate(), "name");
+      return getMetadataPropertyValueFromTemplate(spec.getResourceTemplate(), "name")
+          .orElseThrow(() -> new IllegalArgumentException(
+              "Template does not contain metadata.name. " + spec.getResourceTemplate()));
     }
   }
 
@@ -165,8 +208,99 @@ public class Utils {
     if (spec.getResource() != null) {
       return Optional.ofNullable(spec.getResource().getMetadata().getNamespace());
     } else {
-      return getOptionalPropertyValueFromTemplate(spec.getResourceTemplate(), "namespace");
+      return getMetadataPropertyValueFromTemplate(spec.getResourceTemplate(), "namespace");
     }
+  }
+
+  /**
+   * Reads a direct child of the first {@code metadata:} block of a template. The template is not
+   * parsed as YAML, since before rendering it is not valid YAML. Lines of Qute section tags (like
+   * <code>{#if ...}</code>) are skipped. Surrounding quotes are removed from the value.
+   */
+  static Optional<String> getMetadataPropertyValueFromTemplate(String resourceTemplate,
+      String property) {
+    var key = property + ":";
+    // keys of the resource itself, nested metadata blocks (like spec.template.metadata) are ignored
+    int rootIndent = -1;
+    boolean bulkItems = false;
+    int metadataIndent = -1;
+    int childIndent = -1;
+    boolean inQuteComment = false;
+    for (var line : resourceTemplate.lines().toList()) {
+      var content = line.strip();
+      if (inQuteComment) {
+        inQuteComment = !content.contains("!}");
+        continue;
+      }
+      if (content.startsWith("{!") && !content.contains("!}")) {
+        inQuteComment = true;
+        continue;
+      }
+      if (content.isEmpty() || content.startsWith("#") || isQuteSectionTag(content)) {
+        continue;
+      }
+      int indent = indentation(line);
+      var keyValue = content.startsWith("- ") ? content.substring(2).strip() : content;
+      if (rootIndent < 0 || bulkItems) {
+        // the resources of a bulk template are the items of a list
+        bulkItems = rootIndent < 0 && withoutComment(keyValue).equals("items:");
+        rootIndent = indent;
+        if (bulkItems) {
+          continue;
+        }
+      }
+      if (metadataIndent < 0) {
+        if (indent == rootIndent && withoutComment(keyValue).equals("metadata:")) {
+          metadataIndent = indent;
+        }
+        continue;
+      }
+      if (indent <= metadataIndent) {
+        break;
+      }
+      if (childIndent < 0) {
+        childIndent = indent;
+      }
+      if (indent == childIndent && keyValue.startsWith(key)) {
+        return Optional.of(unquote(withoutComment(keyValue.substring(key.length()))));
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static boolean isQuteSectionTag(String content) {
+    return content.startsWith("{#") || content.startsWith("{/") || content.startsWith("{!");
+  }
+
+  /** Indentation of the key, a list item marker ("- ") counts as indentation. */
+  private static int indentation(String line) {
+    int i = 0;
+    while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '-')) {
+      if (line.charAt(i) == '-' && (i + 1 >= line.length() || line.charAt(i + 1) != ' ')) {
+        break;
+      }
+      i++;
+    }
+    return i;
+  }
+
+  private static String withoutComment(String value) {
+    var trimmed = value.strip();
+    if (trimmed.startsWith("\"") || trimmed.startsWith("'")) {
+      int closingQuote = trimmed.indexOf(trimmed.charAt(0), 1);
+      return closingQuote < 0 ? trimmed : trimmed.substring(0, closingQuote + 1);
+    }
+    int comment = trimmed.indexOf(" #");
+    return comment < 0 ? trimmed : trimmed.substring(0, comment).strip();
+  }
+
+  private static String unquote(String value) {
+    if (value.length() >= 2
+        && ((value.startsWith("\"") && value.endsWith("\""))
+            || (value.startsWith("'") && value.endsWith("'")))) {
+      return value.substring(1, value.length() - 1);
+    }
+    return value;
   }
 
   public static String getApiVersionFromTemplate(String resourceTemplate) {

@@ -88,6 +88,37 @@ class JavaScripConditionTest {
     assertThat(res).isTrue();
   }
 
+  @Test
+  void resourceWithInvalidVariableNameDoesNotBreakCondition() {
+    var invalid = ChildResourceTestData.ownedBy(
+        ChildResourceTestData.configMap("cm1", "my-config"), "glue1");
+    var valid = ChildResourceTestData.ownedBy(configMap(), "glue1");
+    valid.getMetadata().setNamespace(ChildResourceTestData.NAMESPACE);
+    valid.getMetadata().getAnnotations().put(GlueReconciler.DEPENDENT_NAME_ANNOTATION_KEY, DR_NAME);
+    // the condition's own resource is exposed as "target", a child named so is not
+    var namedTarget = ChildResourceTestData.ownedBy(
+        ChildResourceTestData.configMap("cm2", "target"), "glue1");
+    when(mockContext.getSecondaryResources(any())).thenReturn(Set.of(invalid, valid, namedTarget));
+    when(dr.getSecondaryResource(any(), any())).thenReturn(Optional.of(valid));
+    var glue = ChildResourceTestData.glue("glue1", "my-config", DR_NAME, "target");
+
+    var condition = new JavaScripCondition("""
+            secondary.data.key1 == "val1" && target.data.key1 == "val1";
+        """);
+
+    assertThat(condition.isMet(dr, glue, mockContext)).isTrue();
+  }
+
+  @Test
+  void validVariableNames() {
+    assertThat(JavaScripCondition.isValidVariableName("configMap1")).isTrue();
+    assertThat(JavaScripCondition.isValidVariableName("_cm$")).isTrue();
+    assertThat(JavaScripCondition.isValidVariableName("my-config")).isFalse();
+    assertThat(JavaScripCondition.isValidVariableName("secrets#s1")).isFalse();
+    assertThat(JavaScripCondition.isValidVariableName("1cm")).isFalse();
+    assertThat(JavaScripCondition.isValidVariableName("new")).isFalse();
+  }
+
   private GenericKubernetesResource configMap() {
     try (InputStream is = JavaScripConditionTest.class.getResourceAsStream("/ConfigMap.yaml")) {
       return Serialization.unmarshal(is, GenericKubernetesResource.class);
