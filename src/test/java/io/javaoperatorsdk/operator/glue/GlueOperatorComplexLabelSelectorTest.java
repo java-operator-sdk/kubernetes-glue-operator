@@ -9,17 +9,11 @@ import io.fabric8.kubernetes.api.model.ConfigMap;
 import io.javaoperatorsdk.operator.glue.customresource.TestCustomResource;
 import io.javaoperatorsdk.operator.glue.customresource.TestCustomResource2;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
-import io.javaoperatorsdk.operator.glue.reconciler.glue.GlueReconciler;
 import io.javaoperatorsdk.operator.glue.reconciler.operator.GlueOperatorReconciler;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
-@TestProfile(GlueOperatorComplexLabelSelectorTest.GlueOperatorComplexLabelSelectorTestProfile.class)
 public class GlueOperatorComplexLabelSelectorTest extends TestBase {
 
   public static final String GLUE_LABEL_KEY1 = "test-glue1";
@@ -56,18 +50,15 @@ public class GlueOperatorComplexLabelSelectorTest extends TestBase {
     });
   }
 
-  public static class GlueOperatorComplexLabelSelectorTestProfile implements QuarkusTestProfile {
-
-    @Override
-    public Map<String, String> getConfigOverrides() {
-      return Map.of(
-          "quarkus.operator-sdk.controllers." + GlueReconciler.GLUE_RECONCILER_NAME + ".selector",
-          // complex label selector with 2 values checked
-          GLUE_LABEL_KEY1 + "=" + LABEL_VALUE + "," + GLUE_LABEL_KEY2 + "=" + LABEL_VALUE,
-          // explicit labels added to glue
-          "glue.operator.glue-operator-managed-glue-label." + GLUE_LABEL_KEY1, LABEL_VALUE,
-          "glue.operator.glue-operator-managed-glue-label." + GLUE_LABEL_KEY2, LABEL_VALUE);
-    }
+  @Override
+  protected Map<String, String> configOverrides() {
+    return Map.of(
+        "glue.controller.glue.label-selector",
+        // complex label selector with 2 values checked
+        GLUE_LABEL_KEY1 + "=" + LABEL_VALUE + "," + GLUE_LABEL_KEY2 + "=" + LABEL_VALUE,
+        // explicit labels added to glue
+        "glue.operator.managed-glue-label",
+        GLUE_LABEL_KEY1 + "=" + LABEL_VALUE + "," + GLUE_LABEL_KEY2 + "=" + LABEL_VALUE);
   }
 
 }

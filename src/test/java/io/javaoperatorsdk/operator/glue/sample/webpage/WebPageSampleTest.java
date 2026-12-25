@@ -10,12 +10,10 @@ import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.networking.v1.Ingress;
 import io.javaoperatorsdk.operator.glue.TestBase;
 import io.javaoperatorsdk.operator.glue.TestUtils;
-import io.quarkus.test.junit.QuarkusTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
 class WebPageSampleTest extends TestBase {
 
   @Test

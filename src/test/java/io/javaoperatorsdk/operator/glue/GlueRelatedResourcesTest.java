@@ -10,12 +10,10 @@ import org.junit.jupiter.api.Test;
 import io.fabric8.kubernetes.api.model.*;
 import io.javaoperatorsdk.operator.glue.customresource.ClusterScopeTestCustomResource;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
-import io.quarkus.test.junit.QuarkusTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
 public class GlueRelatedResourcesTest extends TestBase {
 
   private static final String BASE64_VALUE_1 =

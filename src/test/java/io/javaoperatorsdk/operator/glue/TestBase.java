@@ -2,35 +2,74 @@ package io.javaoperatorsdk.operator.glue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.TestInstance;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.Namespace;
 import io.fabric8.kubernetes.api.model.NamespaceBuilder;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.dsl.NonDeletingOperation;
 import io.fabric8.kubernetes.client.utils.KubernetesResourceUtil;
+import io.javaoperatorsdk.operator.Operator;
+import io.javaoperatorsdk.operator.config.loader.provider.PropertiesConfigProvider;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
-
-import jakarta.inject.Inject;
+import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperator;
 
 import static io.javaoperatorsdk.operator.glue.TestUtils.loadGlue;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-public class TestBase {
+/**
+ * Runs the operator locally, against the cluster from the current kube config. The operator is
+ * started once per test class.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public abstract class TestBase {
 
   public static final int GC_TIMEOUT_SEC = 120;
   public static final Duration GC_TIMEOUT = Duration.ofSeconds(GC_TIMEOUT_SEC);
 
-  @Inject
   protected KubernetesClient client;
 
   protected String testNamespace;
+
+  private Operator operator;
+
+  /** Configuration properties of the operator specific to the test class. */
+  protected Map<String, String> configOverrides() {
+    return Map.of();
+  }
+
+  @BeforeAll
+  void startOperator() {
+    client = new KubernetesClientBuilder().build();
+    TestUtils.applyCrd(client, Glue.class, GlueOperator.class);
+    // the operator closes its own client when stopped
+    var properties = new Properties();
+    properties.putAll(configOverrides());
+    var configProvider = new PropertiesConfigProvider(properties);
+    operator = OperatorFactory.create(new ControllerConfig(configProvider), configProvider,
+        new KubernetesClientBuilder().build());
+    operator.start();
+  }
+
+  @AfterAll
+  void stopOperator() {
+    if (operator != null) {
+      operator.stop();
+    }
+    client.close();
+  }
 
   @BeforeEach
   public void prepareNamespace(TestInfo testInfo) {

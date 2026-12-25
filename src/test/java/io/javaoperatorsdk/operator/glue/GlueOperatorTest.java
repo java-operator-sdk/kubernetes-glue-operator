@@ -19,7 +19,6 @@ import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperatorSpec
 import io.javaoperatorsdk.operator.glue.customresource.operator.Parent;
 import io.javaoperatorsdk.operator.glue.reconciler.ValidationAndStatusHandler;
 import io.javaoperatorsdk.operator.glue.reconciler.operator.GlueOperatorReconciler;
-import io.quarkus.test.junit.QuarkusTest;
 
 import static io.javaoperatorsdk.operator.glue.TestData.*;
 import static io.javaoperatorsdk.operator.glue.TestUtils.GC_WAIT_TIMEOUT;
@@ -27,7 +26,6 @@ import static io.javaoperatorsdk.operator.glue.customresource.TestCustomResource
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
 class GlueOperatorTest extends TestBase {
 
   public static final String COPIED_SECRET_NAME = "copied-secret";

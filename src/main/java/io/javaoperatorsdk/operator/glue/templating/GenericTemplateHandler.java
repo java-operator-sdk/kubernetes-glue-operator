@@ -14,10 +14,8 @@ import io.quarkus.qute.Engine;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.ValueResolver;
 
-import jakarta.inject.Singleton;
 import tools.jackson.databind.ObjectMapper;
 
-@Singleton
 public class GenericTemplateHandler {
 
   public static final String WORKFLOW_METADATA_KEY = "glueMetadata";

@@ -20,11 +20,13 @@ jobs:
       - name: Build
         env:
           RELEASE_VERSION: ${{ github.event.release.tag_name }}
-          QUARKUS_CONTAINER_IMAGE_USERNAME: ${{ github.actor }}
-          QUARKUS_CONTAINER_IMAGE_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USERNAME: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ./mvnw versions:set -DnewVersion="${RELEASE_VERSION}" versions:commit
-          ./mvnw clean install -DskipTests -Dquarkus.container-image.build=true -Dquarkus.container-image.push=true           
+          # jib uses the credentials stored by docker
+          echo "${REGISTRY_PASSWORD}" | docker login ghcr.io -u "${REGISTRY_USERNAME}" --password-stdin
+          ./mvnw clean install jib:build -DskipTests
           ./mvnw ${MAVEN_ARGS} -q build-helper:parse-version versions:set -DnewVersion=\${parsedVersion.majorVersion}.\${parsedVersion.minorVersion}.\${parsedVersion.nextIncrementalVersion}-SNAPSHOT versions:commit
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"

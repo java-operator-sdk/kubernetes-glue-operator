@@ -7,7 +7,7 @@ It provides facilities to compose Kubernetes resources and describes how the res
 should be reconciled. It supports conditional resources at runtime and ordering of resource reconciliation.
 In other words, it also allows you to write **workflows** over resources in a **GitOps** friendly way. 
 
-The project is implemented as a thin layer on top of battle-tested [workflow](https://javaoperatorsdk.io/docs/workflows/) and [dependent resources](https://javaoperatorsdk.io/docs/dependent-resources/) features of Java Operator SDK, using [Quarkus based](https://github.com/quarkiverse/quarkus-operator-sdk) version of the framework.
+The project is implemented as a thin layer on top of battle-tested [workflow](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/workflows/) and [dependent resources](https://javaoperatorsdk.io/docs/documentation/dependent-resource-and-workflows/dependent-resources/) features of Java Operator SDK.
 
 ## Documentation
 
@@ -54,7 +54,7 @@ spec:
 ```
 
 To create an operator (or more precisely the controller part) with `kubernetes-glue-operator`, we first have to apply
-the [CRD for WebPage](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/webpage/webpage.crd.yml).
+the [CRD for WebPage](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/webpage/webpage.crd.yaml).
 To define how the `WebPage` should be reconciled, thus what resources should be created for
 a `WebPage`, we prepare a `GlueOperator`:
 
@@ -137,7 +137,7 @@ The following example shows how to deploy a [dynamic admission controller](https
 all the `Pods`, adding annotation on them. Note that this is a tricky situation since the endpoint for the `MutatingWebhookConfiguration` is also a `Pod`, thus 'Pods' should be 
 first up and running before the configuration is applied, otherwise, the mutation webhook will block the changes on the pods, which would render the cluster unable to manage `Pods'.
 (Irrelevant details are omitted, see the full version [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/mutation/mutation.glue.yaml), 
-see the full E2E test [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/java-operator-sdk/operator/glue/sample/mutation/MutationWebhookDeploymentE2E.java))
+see the full E2E test [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/javaoperatorsdk/operator/glue/sample/mutation/MutationWebhookDeploymentE2E.java))
 
 ```yaml
 apiVersion: io.javaoperatorsdk.operator.glue/v1beta1

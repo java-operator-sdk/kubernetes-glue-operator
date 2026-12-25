@@ -34,6 +34,13 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: 'maven'
+      - name: Setup minikube for integration tests
+        uses: manusa/actions-setup-minikube@v2.19.0
+        with:
+          minikube version: v1.39.0
+          kubernetes version: v1.37.1
+          github token: ${{ secrets.GITHUB_TOKEN }}
+          driver: docker
       - name: Run integration tests
         run: ./mvnw clean install
   run_e2e_tests:
@@ -49,14 +56,14 @@ jobs:
       - name: Setup minikube for E2E tests
         uses: manusa/actions-setup-minikube@v2.19.0
         with:
-          minikube version: v1.34.0
-          kubernetes version: v1.31.1
+          minikube version: v1.39.0
+          kubernetes version: v1.37.1
           github token: ${{ secrets.GITHUB_TOKEN }}
           driver: docker
       - name: Run E2E tests
         run: |
           eval $(minikube -p minikube docker-env)
-          ./mvnw clean install -DskipTests -Dquarkus.container-image.build=true
+          ./mvnw clean install jib:dockerBuild -DskipTests
           ./mvnw test -Pe2e-tests
       - name: Dump cluster state on failure
         if: failure()

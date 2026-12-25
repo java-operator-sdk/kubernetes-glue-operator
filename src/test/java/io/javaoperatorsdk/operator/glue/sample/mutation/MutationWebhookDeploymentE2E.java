@@ -29,7 +29,7 @@ public class MutationWebhookDeploymentE2E {
     TestUtils.applyCrd(client, Glue.class, GlueOperator.class);
     TestUtils.applyAndWait(client,
         new URI(
-            "https://github.com/cert-manager/cert-manager/releases/download/v1.14.4/cert-manager.yaml")
+            "https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml")
             .toURL());
     TestUtils.applyAndWait(client, "target/kubernetes/kubernetes.yml");
     TestUtils.applyAndWait(client, "src/test/resources/sample/mutation/supporting.resource.yaml");

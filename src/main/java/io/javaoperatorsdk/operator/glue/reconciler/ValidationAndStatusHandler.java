@@ -22,9 +22,6 @@ import io.javaoperatorsdk.operator.glue.customresource.glue.RelatedResourceSpec;
 import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperator;
 import io.javaoperatorsdk.operator.glue.customresource.operator.GlueOperatorStatus;
 
-import jakarta.inject.Singleton;
-
-@Singleton
 public class ValidationAndStatusHandler {
 
   public static final int MAX_MESSAGE_SIZE = 150;

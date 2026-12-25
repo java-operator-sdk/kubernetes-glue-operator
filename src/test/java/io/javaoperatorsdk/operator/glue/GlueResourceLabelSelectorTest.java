@@ -5,15 +5,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import io.fabric8.kubernetes.api.model.ConfigMap;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-@QuarkusTest
-@TestProfile(GlueResourceLabelSelectorTest.GlueResourceLabelSelectorTestProfile.class)
 public class GlueResourceLabelSelectorTest extends TestBase {
 
   @Test
@@ -35,10 +30,8 @@ public class GlueResourceLabelSelectorTest extends TestBase {
     });
   }
 
-  public static class GlueResourceLabelSelectorTestProfile implements QuarkusTestProfile {
-    @Override
-    public Map<String, String> getConfigOverrides() {
-      return Map.of("glue.operator.resource-label-selector.v1#ConfigMap", "test-glue=true");
-    }
+  @Override
+  protected Map<String, String> configOverrides() {
+    return Map.of("glue.operator.resource-label-selector", "v1#ConfigMap=test-glue=true");
   }
 }
