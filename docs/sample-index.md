@@ -1,13 +1,13 @@
 # Samples
 
 This is a selected list of `Glues` and `GlueOperators`, all of them are tested either by an
-integration test of end-to-end test.
+integration test or end-to-end test.
 
 See main samples [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample).
 
 See ALL `Glue` integration test resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue).
 
-See ALL `GlueOperator` integration test resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator),
+See ALL `GlueOperator` integration test resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator).
 
 ## Cherry-picked samples
 
@@ -16,7 +16,7 @@ feature. Click through to the resource on `main`.
 
 ### `Glue`
 
-A `Glue` manages a set of related resources directly (no parent custom resource).
+A `Glue` manages a set of child resources directly (no parent custom resource).
 
 - [SimpleGlue](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/SimpleGlue.yaml) —
   the minimal example: a single `ConfigMap` child resource.
