@@ -24,6 +24,7 @@ public class InformerRegister {
   private static final Logger log = LoggerFactory.getLogger(InformerRegister.class);
 
   private final Map<GroupVersionKind, Set<String>> gvkOfInformerToGlue = new HashMap<>();
+  // keys are workflow ids (name and namespace of the Glue), like the values of gvkOfInformerToGlue
   private final Map<String, Set<GroupVersionKind>> glueToInformerGVK = new HashMap<>();
   private final Map<GroupVersionKind, RelatedAndOwnedResourceSecondaryToPrimaryMapper> relatedResourceMappers =
       new ConcurrentHashMap<>();
@@ -43,7 +44,7 @@ public class InformerRegister {
   public synchronized void deRegisterInformerOnResourceFlowChange(Context<Glue> context,
       Glue primary) {
     var registeredGVKSet =
-        new HashSet<>(glueToInformerGVK.get(primary.getMetadata().getName()));
+        new HashSet<>(glueToInformerGVK.getOrDefault(workflowId(primary), Set.of()));
 
     var currentGVKSet = primary.getSpec().getChildResources().stream()
         .map(Utils::getGVK)
@@ -149,7 +150,7 @@ public class InformerRegister {
           s1.addAll(s2);
           return s1;
         });
-    glueToInformerGVK.merge(glue.getMetadata().getName(), new HashSet<>(Set.of(gvk)),
+    glueToInformerGVK.merge(workflowId(glue), new HashSet<>(Set.of(gvk)),
         (s1, s2) -> {
           s1.addAll(s2);
           return s1;
@@ -158,7 +159,7 @@ public class InformerRegister {
 
   private boolean unmarkEventSource(GroupVersionKind gvk,
       Glue glue) {
-    var gvkSet = glueToInformerGVK.get(glue.getMetadata().getName());
+    var gvkSet = glueToInformerGVK.get(workflowId(glue));
     gvkSet.remove(gvk);
     var es = gvkOfInformerToGlue.get(gvk);
     es.remove(workflowId(glue));

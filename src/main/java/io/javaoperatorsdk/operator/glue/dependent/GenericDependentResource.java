@@ -85,18 +85,20 @@ public class GenericDependentResource
     return resultDesired;
   }
 
+  // the four-argument variant is also called for bulk resources, the three-argument one delegates
+  // to it
   @Override
   public Result<GenericKubernetesResource> match(GenericKubernetesResource actualResource,
-      Glue primary, Context<Glue> context) {
+      GenericKubernetesResource desired, Glue primary, Context<Glue> context) {
     // see details here: https://github.com/operator-framework/java-operator-sdk/issues/2249
     if (actualResource.getKind().equals("Deployment")
         && actualResource.getApiVersion().equals("apps/v1")) {
-      return super.match(actualResource, primary, context);
+      return super.match(actualResource, desired, primary, context);
     }
     if (Matcher.SSA.equals(matcher)) {
-      return super.match(actualResource, primary, context);
+      return super.match(actualResource, desired, primary, context);
     } else {
-      return Result.nonComputed(false);
+      return Result.computed(false, desired);
     }
   }
 
@@ -114,18 +116,23 @@ public class GenericDependentResource
                   r.getMetadata().getNamespace()))
               .toList());
     }
+    // same defaulting as in desired(); without namespace, a cluster scoped resource is matched also
+    // if clusterScoped is not set
+    var targetNamespace = clusterScoped ? null
+        : namespace != null ? namespace : primary.getMetadata().getNamespace();
     var res = allSecondaryResources
         .stream()
         .filter(r -> r.getKind().equals(getGroupVersionKind().getKind()) &&
             r.getApiVersion().equals(getGroupVersionKind().apiVersion()) &&
             r.getMetadata().getName().equals(resourceName) &&
-            (namespace == null || Objects.equals(namespace, r.getMetadata().getNamespace())))
+            (Objects.equals(targetNamespace, r.getMetadata().getNamespace())
+                || (namespace == null && r.getMetadata().getNamespace() == null)))
         .toList();
 
     if (res.size() > 1) {
       throw new IllegalStateException("Multiple resources found for gvk: " + getGroupVersionKind()
           + " name:" + name
-          + " namespace:" + namespace);
+          + " namespace:" + targetNamespace);
     } else if (res.size() == 1) {
       return Optional.of(res.get(0));
     } else {

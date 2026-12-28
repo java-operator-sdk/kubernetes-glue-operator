@@ -3,6 +3,8 @@ package io.javaoperatorsdk.operator.glue.conditions;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.script.*;
@@ -24,6 +26,14 @@ public class JavaScripCondition implements Condition<GenericKubernetesResource, 
   private static final Logger LOG = LoggerFactory.getLogger(JavaScripCondition.class);
 
   private static final String RESOURCE_AS_STRING_NAME_SUFFIX = "Str";
+  private static final String TARGET_VARIABLE = "target";
+  private static final Pattern JS_IDENTIFIER = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
+  private static final Set<String> JS_RESERVED_WORDS = Set.of("await", "break", "case", "catch",
+      "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum",
+      "export", "extends", "false", "finally", "for", "function", "if", "implements", "import",
+      "in", "instanceof", "interface", "let", "new", "null", "package", "private", "protected",
+      "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof",
+      "var", "void", "while", "with", "yield");
 
   private final String inputScript;
 
@@ -41,8 +51,9 @@ public class JavaScripCondition implements Condition<GenericKubernetesResource, 
       ScriptEngine engine = manager.getEngineByName("js");
 
       StringBuilder finalScript = new StringBuilder();
-      addTargetResourceToScript(dependentResource, glue, context, engine, finalScript);
-      addSecondaryResourceToScript(glue, context, engine, finalScript);
+      boolean targetPresent =
+          addTargetResourceToScript(dependentResource, glue, context, engine, finalScript);
+      addSecondaryResourceToScript(glue, context, engine, finalScript, targetPresent);
 
       finalScript.append("\n").append(inputScript);
 
@@ -60,10 +71,16 @@ public class JavaScripCondition implements Condition<GenericKubernetesResource, 
 
   private static void addSecondaryResourceToScript(Glue glue,
       Context<Glue> context,
-      ScriptEngine engine, StringBuilder finalScript) {
+      ScriptEngine engine, StringBuilder finalScript, boolean targetPresent) {
     Map<String, String> namedSecondaryResources =
         nameAndSerializeSecondaryResources(context, glue);
     namedSecondaryResources.forEach((k, v) -> {
+      // a name that is not a valid variable name would make every condition of the Glue fail,
+      // also the ones not using it (like "name#resourceName" of related resources)
+      if (!isValidVariableName(k) || (targetPresent && TARGET_VARIABLE.equals(k))) {
+        LOG.debug("Resource not accessible in JS condition, not a valid variable name: {}", k);
+        return;
+      }
       var stringKey = k + RESOURCE_AS_STRING_NAME_SUFFIX;
       engine.put(stringKey, v);
       finalScript.append("const ").append(k).append(" = JSON.parse(").append(stringKey)
@@ -71,7 +88,11 @@ public class JavaScripCondition implements Condition<GenericKubernetesResource, 
     });
   }
 
-  private static void addTargetResourceToScript(
+  public static boolean isValidVariableName(String name) {
+    return JS_IDENTIFIER.matcher(name).matches() && !JS_RESERVED_WORDS.contains(name);
+  }
+
+  private static boolean addTargetResourceToScript(
       DependentResource<GenericKubernetesResource, Glue> dependentResource,
       Glue glue,
       Context<Glue> context, ScriptEngine engine, StringBuilder finalScript) {
@@ -80,6 +101,7 @@ public class JavaScripCondition implements Condition<GenericKubernetesResource, 
       engine.put("targetStr", Serialization.asJson(t));
       finalScript.append("const target = JSON.parse(targetStr);\n");
     });
+    return target.isPresent();
   }
 
   private static Map<String, String> nameAndSerializeSecondaryResources(

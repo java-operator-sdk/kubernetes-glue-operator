@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import io.fabric8.kubernetes.client.CustomResource;
 import io.javaoperatorsdk.operator.api.reconciler.ErrorStatusUpdateControl;
 import io.javaoperatorsdk.operator.api.reconciler.UpdateControl;
 import io.javaoperatorsdk.operator.glue.GlueException;
+import io.javaoperatorsdk.operator.glue.Utils;
 import io.javaoperatorsdk.operator.glue.customresource.AbstractStatus;
 import io.javaoperatorsdk.operator.glue.customresource.glue.DependentResourceSpec;
 import io.javaoperatorsdk.operator.glue.customresource.glue.Glue;
@@ -93,6 +95,24 @@ public class ValidationAndStatusHandler {
   public void checkIfValidGlueSpec(GlueSpec glueSpec) {
     checkIfBulkProvidesResourceTemplate(glueSpec);
     checkIfNamesAreUnique(glueSpec);
+    checkIfDependsOnReferencesChildResources(glueSpec);
+  }
+
+  private void checkIfDependsOnReferencesChildResources(GlueSpec glueSpec) {
+    var childNames = glueSpec.getChildResources().stream().map(DependentResourceSpec::getName)
+        .collect(Collectors.toSet());
+    glueSpec.getChildResources().forEach(r -> {
+      var unknown = r.getDependsOn().stream().filter(d -> !childNames.contains(d)).toList();
+      if (!unknown.isEmpty()) {
+        throw new GlueException("Child resource " + r.getName()
+            + " depends on unknown child resource(s): " + String.join(",", unknown));
+      }
+    });
+    // resources in a cycle would be never reconciled, the Glue never cleaned up
+    Utils.acyclicDependsOn(glueSpec.getChildResources(), cycle -> {
+      throw new GlueException("Child resources depend on each other in a cycle: "
+          + String.join(" -> ", cycle));
+    });
   }
 
   private void checkIfBulkProvidesResourceTemplate(GlueSpec glueSpec) {
