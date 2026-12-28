@@ -21,9 +21,7 @@ The project is implemented as a thin layer on top of battle-tested [workflow](ht
 
 ## Contact Us
 
-Either in the discussion section here on GitHub, on our server [Discord](https://discord.gg/DacEhAy), or at [Kubernetes Slack Operator Channel](https://kubernetes.slack.com/archives/CAW0GV7A5). While
-in "object" form only placeholder substitutions are possible; in a string template, you can use all the 
-features of qute.
+Either in the discussion section here on GitHub, on our server [Discord](https://discord.gg/DacEhAy), or at [Kubernetes Slack Operator Channel](https://kubernetes.slack.com/archives/CAW0GV7A5).
 
 ## Quick Introduction
 
@@ -85,17 +83,18 @@ spec:
         metadata:
           name: "{parent.metadata.name}"
         spec: # details omitted
-          spec:
-            containers:
-              - name: nginx
-                image: nginx:1.17.0
-                volumeMounts:
-                  - name: html-volume
-                    mountPath: /usr/share/nginx/html
-            volumes:
-              - name: html-volume
-                configMap:
-                  name: "{parent.metadata.name}" # mounting the html using the config map to nginx server
+          template:
+            spec:
+              containers:
+                - name: nginx
+                  image: nginx:1.17.0
+                  volumeMounts:
+                    - name: html-volume
+                      mountPath: /usr/share/nginx/html
+              volumes:
+                - name: html-volume
+                  configMap:
+                    name: "{parent.metadata.name}" # mounting the html using the config map to nginx server
     - name: service
       resource:
         apiVersion: v1
@@ -107,7 +106,7 @@ spec:
       condition:
         type: JSCondition
         script: | # creating just ingress only if the exposed is true (this can be changed in runtime)
-          parent.spec.exposed == "true";
+          parent.spec.exposed == true;
       resource:
         apiVersion: networking.k8s.io/v1
         kind: Ingress
@@ -168,8 +167,8 @@ spec:
           replicas: 2
           template:            
             spec:
-              containers:              
-                  image: ghcr.io/javaoperatorsdk/sample-pod-mutating-webhook:0.1.0                  
+              containers:
+                - image: ghcr.io/csviri/sample-pod-mutating-webhook:0.1.0
                   name: pod-mutating-hook
                   ports:
                     - containerPort: 443

@@ -9,7 +9,9 @@ Although it is limited only to Kubernetes resources it makes it very easy to use
 ## Generic Notes
 
  - All templates (both object and string-based) uses [Qute templating engine](https://quarkus.io/guides/qute-reference). While objects allow only
-   placeholders, you can use the full power of qute in string templates.
+   placeholders, in string templates you can also use the sections of Qute, like `{#for}` and `{#if}`.
+   Note that Qute is used as a standalone library. Features that are provided by its Quarkus integration, for example the `str:`, `config:`
+   and `time:` namespaces, are not available.
         
    ONLY for object-based templates (thus not string templates) the values can be set using the placeholder notation from Qute: 
    ```yaml
@@ -51,7 +53,7 @@ It has several attributes:
   If it is used in a `JSCondition` the `name` must be a valid JavaScript variable name.
 - **`clusterScoped`** - a flag to indicate if the resource is cluster scoped. Default value is `false`. 
   It is mandatory to set this for cluster scoped resources.
-- **`resource`** - is the desired state of the resource applied by default using Server Side Apply. The resource is templated using
+- **`resource`** - is the desired state of the resource, see [how it is applied](#applying-child-resources). The resource is templated using
   [qute templating engine](https://quarkus.io/guides/qute-reference), other resources can be referenced from the templates, see below.  
   If the resource is namespace scoped and the namespace attribute is not specified in `.metadata` automatically the namespace of `Glue` 
   is used.
@@ -64,9 +66,9 @@ It has several attributes:
    (Same as `reconcilePrecondition` in Java Operator SDK)
 - **`readyPostCondition`** - condition to check if the resource is considered to be ready. If a resource is ready all the resources, which depend on it
    can proceed in reconciliation.
-- **`matcher`** - Match resources with Java Operator SDK Server Side Apply based matcher (default `SSA`). Matching resources
-  is makes the reconciliation much more efficient, since controller updates the resource only if truly changed. However,
-  it is not possible to match resources because of some characteristics of Kubernetes API (default values, value conversions, etc)
+- **`matcher`** - by default (value `SSA`) the actual resource is compared with the desired one, see [details](#applying-child-resources).
+  This makes the reconciliation much more efficient, since the controller updates the resource only if it truly changed. However,
+  it is not always possible to match resources because of some characteristics of Kubernetes API (default values, value conversions, etc)
   so you can always opt out the matching (use value `NONE`), and update the resource on every reconciliation.
 - **`bulk`** - a flag to indicate if the child resource is a bulk resource (see below), default is `false`.
 
@@ -79,6 +81,29 @@ At the moment there are two types of built-in conditions provided:
   are either child or related. The script should return a boolean value.
   See accessing the related resource in [WebPage sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/webpage/webpage.operator.yaml#L62-L64),
   and cross-referencing resources [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/TwoResourcesAndCondition.yaml#L23-L28).
+
+Some details to consider when using conditions:
+
+- `ReadyCondition` has an optional `negated` attribute (default is `false`). If it is `true`, the condition is met
+  as long as the resource is **not** ready.
+- The result of a `JSCondition` is the value of the last expression of the script. Do not use a `return` statement.
+- The actual state of the resource, for which the `JSCondition` is defined, can be accessed as `target`.
+- In a script child resources (and `target`) are defined only if the resource already exists, check it with `typeof configMap1 !== "undefined"`
+  if that is not guaranteed by `dependsOn`. A related resource that does not exist is `null`.
+- `glueMetadata` is not available in scripts, only in templates.
+
+#### Applying child resources
+
+By default, child resources are **not** applied using Server Side Apply (SSA). A resource is created if it does not exist, and updated
+(with an HTTP `PUT` request) if it does not match the desired state.
+
+A resource matches if all the values from the desired state are present in the actual one. Additional values in the actual resource
+are ignored, since those might be defaults, or set by other controllers. This also means that if a value is only
+removed from the template, that alone does not trigger an update of the resource. Set `matcher` to `NONE` to update the resource on every reconciliation.
+`NONE` has no effect on `Deployments` (`apps/v1`), those are always matched.
+
+To create, update and match child resources using SSA, set the `glue.dependent-resources.ssa-based-create-update-match` property to `true`,
+see [configuration](#passing-configuration-values). This applies to all the resources managed by the operator.
 
 #### Bulk Resources
 
@@ -113,7 +138,9 @@ spec:
         {/for}
 ```
 
-See the `GlueOperator` example [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator/BulkOperator.yaml) and a simple `Glue` example [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/SimpleBulk.yaml#L4).
+See the `GlueOperator` example [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator/BulkOperator.yaml) and a simple `Glue` example [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/SimpleBulk.yaml#L9).
+
+Note that at the moment there are [limitations](#known-limitations) on using bulk resources with `dependsOn` and `clusterScoped`.
 
 ### Related resources
 
@@ -125,7 +152,8 @@ The following attributes can be defined for a related resource:
 - **`clusterScoped`** - if the related resource is cluster scoped. Default is `false`.
 - **`apiVersion`** - Kubernetes resource API Version of the resource
 - **`kind`** - Kubernetes kind property of the resource
-- **`resourceNames`** - list of string of the resource names within the same namespace as `Glue`.  
+- **`namespace`** - namespace of the related resources. Default is the namespace of the `Glue`. See [sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/RelatedResourceFromDifferentNamespace.yaml#L19).
+- **`resourceNames`** - list of the names of the resources, all of them in the same `namespace`.
 - **`statusPatch`** - template object used to update status of the related resource at the end of the reconciliation. See [sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/PatchRelatedStatus.yaml#L20-L21).
     All the available resources (child, related) are provided.         
 - **`statusPatchTemplate`** - same as `statusPatch` just as a string template. See [sample](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/PatchRelatedStatusWithTemplate.yaml#L20-L21).
@@ -154,6 +182,21 @@ for a resource that depends on it.
 
 The `DependentResource` implementation of JOSDK makes all kinds of optimizations on the reconciliation which are utilized (or will be also here). 
 
+### Status
+
+Both `Glue` and `GlueOperator` have the following attributes in the `.status`:
+
+- **`observedGeneration`** - the `.metadata.generation` of the resource that was last reconciled successfully.
+- **`errorMessage`** - the reason if the last reconciliation failed, for example because of a non-unique name or an error in a template.
+  It is removed after a successful reconciliation. Long messages are truncated, see the log of the operator for the details.
+
+This is the first place to check if resources are not created as expected. The short name of `Glue` is `g`, and `go` of `GlueOperator`:
+
+```bash
+kubectl get g my-glue -o jsonpath='{.status.errorMessage}'
+kubectl get go my-operator -o jsonpath='{.status.errorMessage}'
+```
+
 ## [GlueOperator resource](https://github.com/java-operator-sdk/kubernetes-glue-operator/releases/latest/download/glueoperators.io.javaoperatorsdk.operator.glue-v1.yml)
 
 The specs of `GlueOperator` are almost identical to `Glue`, it just adds some additional attributes: 
@@ -163,13 +206,20 @@ The specs of `GlueOperator` are almost identical to `Glue`, it just adds some ad
    - **`apiVersion`** and **`kind`** - of the target custom resources.
    - **`labelSelector`** - optional label selector for the target resources.
    - **`clusterScoped`** - optional boolean value, if the parent resource is cluster scoped. Default is `false`.
-   - **`status`** - template object to update status of the related resource at the end of the reconciliation. 
-     All the available resources (parent, child, related) are available.
+   - **`status`** - template object to update status of the parent resource at the end of the reconciliation.
+     All the resources (parent, child, related) are available.
    - **`statusTemplate`** - same as `status` just as a string template.
  - **`glueMetadata`** - optionally, you can customize the `Glue` resource created for each parent resource. 
     This is especially important when the parent is a cluster scoped resource - in that case it is mandatory to set. 
-    Using this you can specify the **`name`** and **`namespace`** of the created `Glue`.
+    Using this you can specify the **`name`** and **`namespace`** of the created `Glue`. If `glueMetadata` is present, both of them must be set.
+    Both are string templates, where only the `parent` is available.
     See usage on the sample [secret-copy-operator](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/secretcopy/secret-copy.operator.yaml#L10-L12). 
+
+Some aspects to consider:
+
+ - Only one `GlueOperator` is supported for a parent resource type (`apiVersion` and `kind`) within a deployment of the operator.
+ - If a `GlueOperator` is deleted, the `Glue` resources already created by it are **not** deleted, thus those (and their child resources) are still reconciled.
+   A `Glue` is deleted when its parent resource is deleted.
 
 See minimal `GlueOperator` [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glueoperator/SimpleGlueOperator.yaml).
 
@@ -183,13 +233,26 @@ See `kubernetes.yml` in [release assets](https://github.com/java-operator-sdk/ku
 While we will provide more options, users are encouraged to enhance/adjust this for their purposes.
 
 Since the project is a meta-controller, it needs to have access rights to all the resources it manages. 
-When creating specialized roles for a deployment, roles should contain the union of required access rights
-for all the child resources, specifically: `["list", "watch", "create", "patch", "delete"]`
-and `["list", "watch"]` for related resources.
+When creating specialized roles for a deployment, roles should contain the union of the following access rights:
+
+| Resource                                                                              | Verbs                                                      |
+|---------------------------------------------------------------------------------------|------------------------------------------------------------|
+| Child resources                                                                       | `["list", "watch", "create", "update", "patch", "delete"]` |
+| Related resources                                                                     | `["list", "watch"]`                                        |
+| Parent resources of `GlueOperators`                                                   | `["list", "watch", "patch"]`                               |
+| `status` subresource of the parent and related resources, if a status template is set | `["patch"]`                                                |
+
+Child resources are updated using `update` by default, `patch` is needed if [Server Side Apply](#applying-child-resources) is enabled.
+For parent resources `patch` is needed to manage a finalizer. The access rights for the resources of the operator itself (`Glue`, `GlueOperator`
+and reading the CRDs) can be found in `kubernetes.yml`.
 
 Cluster and various (single or multiple) namespace-scoped deployments are supported.
 
 ### Passing configuration values
+
+> [!NOTE]
+> This section describes the versions **after** `0.13.0`. For `0.13.0` and older versions see the
+> [documentation of that version](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/0.13.0/docs/reference.md#passing-configuration-values).
 
 To pass configuration values use [environment variables](https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/) for the `Deployment`.
 
@@ -205,7 +268,10 @@ of Java Operator SDK, with the prefix `glue.` instead of `josdk.`:
 - `glue.controller.<controller>.<property>` for a controller, where `<controller>` is either `glue` or `glue-operator`, for example
   `glue.controller.glue.namespaces`, `glue.controller.glue.label-selector` or `glue.controller.glue.retry.max-attempts`
 
-Durations are in ISO-8601 format, like `PT30S`. By default, all the namespaces are watched.
+Durations are in ISO-8601 format, like `PT30S`.
+
+By default, all the namespaces are watched. If `namespaces` is set for the `glue` controller, child and related resources are
+also watched only in those namespaces. The same applies to the parent resources with the `namespaces` of the `glue-operator` controller.
 
 Options specific to this operator:
 
@@ -220,7 +286,7 @@ Log levels can be set only with environment variables: `GLUE_OPERATOR_LOG_LEVEL`
 
 #### Migrating from the Quarkus based versions
 
-Up to version `0.12.0` the operator was based on Quarkus Operator SDK. The `quarkus.*` properties are **not** supported anymore.
+Up to version `0.13.0` the operator was based on Quarkus Operator SDK. The `quarkus.*` properties are **not** supported anymore.
 The operator refuses to start if it finds an old property that limited its scope (label selectors, namespaces and managed labels),
 since without that it would handle more resources than before. Other `quarkus.*` properties are ignored without a warning. 
 
@@ -306,6 +372,48 @@ You can call these on every string of byte array, using `decodeBase64` and `enco
 ```
 
 See the complete example [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/glue/CopySecretToConfigMap.yaml).
+
+### Handling missing values
+
+If a template references a value that does not exist, the reconciliation fails. For optional values use the `?:` operator to provide a default value,
+or `??` to check in string templates if the value is present:
+
+```yaml
+  resourceTemplate: |
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: my-config
+    data:
+      color: "{parent.spec.color ?: 'blue'}"
+      {#if parent.spec.font??}
+      font: "{parent.spec.font}"
+      {/if}
+```
+
+## Known limitations
+
+Limitations marked with [#227](https://github.com/java-operator-sdk/kubernetes-glue-operator/pull/227) will be removed by that pull request.
+
+- **Bulk resources** cannot be used with `dependsOn`, with `clusterScoped`, or in a namespace other than the namespace of the `Glue`.
+  Also `matcher: NONE` has no effect on them. ([#227](https://github.com/java-operator-sdk/kubernetes-glue-operator/pull/227))
+- **`dependsOn`** can only reference child resources that are listed before the actual one in `childResources`. ([#227](https://github.com/java-operator-sdk/kubernetes-glue-operator/pull/227))
+- **Names in `JSCondition`**: if there is a `JSCondition` in a `Glue`, the `name` of **all** the child and related resources must be a valid JavaScript
+  variable name, even if the script does not use them. For example with a related resource called `my-secret` all the `JSConditions` of the `Glue` fail.
+  For the same reason `JSCondition` cannot be used together with related resources that have more than one `resourceNames`. ([#227](https://github.com/java-operator-sdk/kubernetes-glue-operator/pull/227))
+- **Name and namespace in `resourceTemplate`** are read from the first line that contains `name:` and `namespace:`.
+  Make sure that `metadata.name` and `metadata.namespace` precede other similar lines, like the label `app.kubernetes.io/name: my-app`. ([#227](https://github.com/java-operator-sdk/kubernetes-glue-operator/pull/227))
+- **Values are not escaped** when they are inserted into a template. If a value contains a double quote (`"`), the resulting YAML might be invalid,
+  and line breaks are replaced by spaces if the placeholder is in double quotes, which is always the case for object templates.
+  This also applies to the `html` attribute in the WebPage sample. For a `ConfigMap` this can be avoided by using `binaryData` with an encoded value:
+
+  ```yaml
+  binaryData:
+    index.html: "{parent.spec.html.encodeBase64}"
+  ```
+- **Attributes named `size`, `keys`, `keySet`, `values`, `entrySet`, `empty` or `isEmpty`** cannot be referenced in templates with the dot notation, since Qute
+  resolves those as properties of the enclosing object. For example `{parent.spec.size}` is the number of the attributes in the `spec`.
+  Use `{parent.spec.get('size')}` instead.
 
 ## Implementation details and performance
 
