@@ -11,13 +11,12 @@ The project is implemented as a thin layer on top of battle-tested [workflow](ht
 
 ## Documentation
 
-[Getting started](/docs/getting-started.md)
-
-[Reference documentation](/docs/reference.md)
-
-[Rational and comparison with similar solutions](/docs/comparison.md)
-
-[Sample index](/docs/sample-index.md)
+- [Getting started](/docs/getting-started.md) - deploy the operator and try out a sample
+- [Reference documentation](/docs/reference.md) - all the attributes of `Glue` and `GlueOperator`, and the known limitations
+- [Templating](/docs/templating.md) - how to write templates for the resources
+- [Operations](/docs/operations.md) - deployment, access rights, configuration, troubleshooting, and migration from older versions
+- [Sample index](/docs/sample-index.md)
+- [Rationale and comparison with similar solutions](/docs/comparison.md)
 
 ## Contact Us
 
@@ -115,26 +114,26 @@ spec:
       # Omitted Details
 ```
 
-There are multiple aspects to see here. The four related resources will be templated
+There are multiple aspects to see here. The four child resources will be templated
 and applied to the cluster if such a resource is created. The reconciliation will be triggered if anything changes in the custom or child resources. 
 
-Note also the `condition` part for `Ingress` resource contains multiple types of conditions, `JSCondition` is
-used in this example, which allows writing conditions in Javascript. The `Ingress` will be created if the `.spec.exposed` property
+Note also the `condition` of the `Ingress` resource. There are multiple types of conditions, `JSCondition` is
+used in this example, which allows writing conditions in JavaScript. The `Ingress` will be created if the `.spec.exposed` property
 is true. If the property is changed to `false` after, the resource is deleted.
 
 ### The `Glue` Resource
 
-`Glue` is very similar to `GlueOperator`, with identical properties, except it does not have a parent. Thus, it does not define a controller, just a set of resources to reconcile. 
+`Glue` is very similar to `GlueOperator`, with identical properties, except it does not have `parent` and `glueMetadata`. Thus, it does not define a controller, just a set of resources to reconcile.
 Why is this useful? Note the **`dependsOn`** and **`readyPostCondition`** features, this allows you to write workflows on resources in a GitOps friendly way. Thus to make sure
-that resources are reconciled in a certain order after some conditions are met. To understand this better, see use cases like [this](https://github.com/kubernetes/kubernetes/issues/106802) in 
-Kubernetes, are typically meant to be solved by `Glue`.
+that resources are reconciled in a certain order after some conditions are met. Use cases like [this](https://github.com/kubernetes/kubernetes/issues/106802) in
+Kubernetes are typically meant to be solved by `Glue`.
 
 Let's look at another example, that will show the mentioned features (available both for `Glue` and `GlueOperator`). Again, Kubernetes does not require ordering regarding how
 resources are applied, however, there are certain cases when this is needed also for Kubernetes, but especially useful when Kubernetes controllers manage external resources.
 
 The following example shows how to deploy a [dynamic admission controller](https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/) that mutates 
-all the `Pods`, adding annotation on them. Note that this is a tricky situation since the endpoint for the `MutatingWebhookConfiguration` is also a `Pod`, thus 'Pods' should be 
-first up and running before the configuration is applied, otherwise, the mutation webhook will block the changes on the pods, which would render the cluster unable to manage `Pods'.
+all the `Pods`, adding annotation on them. Note that this is a tricky situation since the endpoint for the `MutatingWebhookConfiguration` is also a `Pod`, thus those `Pods` should be
+first up and running before the configuration is applied, otherwise, the mutation webhook will block the changes on the pods, which would render the cluster unable to manage `Pods`.
 (Irrelevant details are omitted, see the full version [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/resources/sample/mutation/mutation.glue.yaml), 
 see the full E2E test [here](https://github.com/java-operator-sdk/kubernetes-glue-operator/blob/main/src/test/java/io/javaoperatorsdk/operator/glue/sample/mutation/MutationWebhookDeploymentE2E.java))
 
@@ -211,5 +210,5 @@ spec:
                   - pods                         
 ```
 
-The `dependsOn` relation is a useful concept in certain situations, that might be familiar from other infrustructure-as-a-code tools, `kubernetes-glue-operator` adopts it to Kubernetes operators.
+The `dependsOn` relation is a useful concept in certain situations, that might be familiar from other infrastructure-as-code tools, `kubernetes-glue-operator` adapts it to Kubernetes operators.
 
