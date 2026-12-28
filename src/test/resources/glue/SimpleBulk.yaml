@@ -1,4 +1,4 @@
-# Invalid GLUE, presents resources with non-unique name
+# Creates multiple ConfigMaps using a bulk resource
 apiVersion: io.javaoperatorsdk.operator.glue/v1beta1
 kind: Glue
 metadata:

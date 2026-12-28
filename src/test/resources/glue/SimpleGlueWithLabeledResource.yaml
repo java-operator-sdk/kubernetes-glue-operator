@@ -1,4 +1,4 @@
-# Invalid GLUE, presents resources with non-unique name
+# Manages a labeled ConfigMap, used to test label selectors for managed resources
 apiVersion: io.javaoperatorsdk.operator.glue/v1beta1
 kind: Glue
 metadata:
