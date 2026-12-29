@@ -19,7 +19,7 @@
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
     <josdk.version>5.7.1</josdk.version>
     <fabric8-client.version>8.0.0</fabric8-client.version>
-    <qute.version>4.0.1</qute.version>
+    <qute.version>4.0.2.1</qute.version>
     <log4j.version>2.26.1</log4j.version>
     <graalvm.version>24.1.2</graalvm.version>
     <bouncycastle.version>1.87</bouncycastle.version>
